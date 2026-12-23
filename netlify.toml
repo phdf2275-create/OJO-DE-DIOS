@@ -1,0 +1,7 @@
+[build]
+  base = "panel-web"
+  command = "npm run build"
+  publish = "ojo-web"
+
+[build.environment]
+  NODE_VERSION = "22"

@@ -1,0 +1,43 @@
+# Servidor de Bullet Storm Royale: web + API + base de datos. Lo arranca instalar.sh; las claves están en /opt/bullet-storm/.env
+name: bullet-storm
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: juego
+      POSTGRES_DB: juego
+      POSTGRES_PASSWORD: ${DB_CLAVE:?}
+    volumes: [datos:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U juego]
+      interval: 5s
+      retries: 20
+  api:
+    build: ../backend
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgres://juego:${DB_CLAVE:?}@db/juego
+      PORT: 8080
+      CLIENT_IP_HEADER: x-forwarded-for
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      PUBLIC_URL: https://${DOMINIO:?}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      ADMIN_CLAVE: ${ADMIN_CLAVE:-}
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [api]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMINIO: ${DOMINIO:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../web:/srv:ro
+      - certificados:/data
+volumes:
+  datos:
+  certificados:

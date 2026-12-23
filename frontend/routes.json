@@ -1,0 +1,20 @@
+{
+  "campo.html": "ui/screens/campo/view/campo.html",
+  "tienda.html": "ui/screens/tienda/view/tienda.html",
+  "misiones.html": "ui/screens/misiones/view/misiones.html",
+  "expresiones.html": "ui/screens/expresiones/view/expresiones.html",
+  "taller.html": "ui/screens/taller/view/taller.html",
+  "index.html": "ui/screens/lobby/view/index.html",
+  "inventario.html": "ui/screens/inventario/view/inventario.html",
+  "eventos.html": "ui/screens/eventos/view/eventos.html",
+  "ajustes.html": "ui/screens/ajustes/view/ajustes.html",
+  "login.html": "ui/screens/login/view/login.html",
+  "emote-wheel.html": "ui/screens/emote-wheel-prototype/view/emote-wheel.html",
+  "vitrina.html": "ui/screens/vitrina/view/vitrina.html",
+  "tienda-diamantes.html": "ui/screens/tienda-diamantes/view/tienda-diamantes.html",
+  "pase.html": "ui/screens/pase/view/pase.html",
+  "perfil.html": "ui/screens/perfil/view/perfil.html",
+  "partida.html": "ui/screens/partida/view/partida.html",
+  "rankings.html": "ui/screens/rankings/view/rankings.html",
+  "buzon.html": "ui/screens/buzon/view/buzon.html"
+}

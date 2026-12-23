@@ -1,0 +1,17 @@
+{
+  "name": "ojo-de-dios-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "catalogo": "node generar-catalogo.mjs",
+    "build": "node compilar.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "5.3.1",
+    "@fontsource/inter": "5.3.2",
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "esbuild": "0.28.2",
+    "three": "0.128.0"
+  }
+}

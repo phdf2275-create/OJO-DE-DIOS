@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bullet Storm Royale · Buzón</title>
+<link rel="stylesheet" href="../style/buzon.css">
+<link rel="stylesheet" href="../../../shared/no-scroll.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="m3.5 7 8.500 6 8.500-6"/></symbol>
+<symbol id="gift" viewBox="0 0 24 24"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7C9 7 7 6 7.500 4.500S11 3.500 12 7c1-3.500 4-4 4.500-2.500S15 7 12 7"/></symbol>
+<symbol id="gem" viewBox="0 0 24 24"><path d="M7 4h10l4 6-9 11L3 10zM3 10h18M9 10l3 11 3-11-3-6z"/></symbol>
+<symbol id="gold" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 9 4 3.500L16 9M8 13l4 3.500 4-3.500"/></symbol>
+<symbol id="news" viewBox="0 0 24 24"><path d="M4 10v4h4l8 5V5l-8 5zM19.500 9.500a4 4 0 0 1 0 5"/></symbol>
+<symbol id="cup" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3.500 5M17 6h3c0 3-1 5-3.500 5M12 14v4M8 20h8"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="l" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+<symbol id="r" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6z"/></symbol>
+</defs></svg>
+<div class="stage">
+<div class="frame" id="frame"><div class="panel" role="region" aria-label="Buzón">
+ <header class="head">
+  <div class="logo"><svg class="i"><use href="#mail"/></svg></div>
+  <div><h1>Buzón</h1><div id="unread" aria-live="polite"></div></div>
+  <div class="purse"><span class="gold" id="wGold" title="Oro"><svg class="i"><use href="#gold"/></svg><b></b></span><span class="gem" id="wGem" title="Diamantes"><svg class="i"><use href="#gem"/></svg><b></b></span></div>
+  <button class="sq" id="close" aria-label="Cerrar buzón"><svg class="i"><use href="#x"/></svg></button>
+ </header>
+ <div class="bar">
+  <kbd data-k="Q" data-g="LB"></kbd><div class="tabs" role="tablist" id="tabs"></div><kbd data-k="E" data-g="RB"></kbd>
+  <button id="only" aria-pressed="false">No leídos <kbd data-k="N" data-g="Y"></kbd></button>
+ </div>
+ <main id="main">
+  <section class="side" aria-label="Bandeja de entrada">
+   <div id="list" role="listbox" tabindex="0" aria-label="Mensajes"></div>
+   <div class="pager"><button class="sq" id="prev" aria-label="Página anterior"><svg class="i"><use href="#l"/></svg></button><span id="page"></span><button class="sq" id="next" aria-label="Página siguiente"><svg class="i"><use href="#r"/></svg></button><span><kbd data-k="↑ ↓" data-g="Cruceta"></kbd> mover</span></div>
+  </section>
+  <section class="read" aria-label="Mensaje">
+   <button id="back"><svg class="i"><use href="#l"/></svg>Mensajes</button>
+   <div id="body"></div>
+   <div class="loot" id="loot" hidden><div class="pod" id="pod"><svg class="i"><use id="lootI" href="#gold"/></svg><canvas id="gl" aria-hidden="true"></canvas></div><div><h3 id="lootN"></h3><p id="lootD"></p></div></div>
+   <div class="err" id="err" role="alert" hidden></div>
+   <button class="cta" id="claim" hidden></button>
+   <button class="cta" id="go" hidden></button>
+  </section>
+ </main>
+ <footer class="foot">
+  <button id="del"><svg class="i"><use href="#trash"/></svg>Eliminar leídos <kbd data-k="Supr" data-g="View"></kbd></button>
+  <p><svg class="i"><use href="#shield"/></svg>Los mensajes reclamados se guardan 30 días.</p>
+  <form id="canje" hidden><input id="codigo" maxlength="24" placeholder="Código de regalo" aria-label="Código de regalo" autocomplete="off" spellcheck="false"><button>Canjear</button></form>
+  <button id="all"></button>
+ </footer>
+</div></div>
+</div>
+<dialog id="ask" aria-labelledby="askT"><h2 id="askT"></h2><p id="askP"></p><div><button id="no">Cancelar <kbd data-k="Esc" data-g="B"></kbd></button><button id="yes" class="danger">Eliminar <kbd data-k="Enter" data-g="A"></kbd></button></div></dialog>
+<div id="toast" role="status" hidden><span></span><button hidden>Deshacer</button></div>
+<script src="vendor/three@0.128.0/build/three.min.js"></script>
+<script type="module" src="../../../../platform/bootstrap.ts"></script>
+<script type="module" src="../logic/buzon.screen.js"></script>
+</body>
+</html>
