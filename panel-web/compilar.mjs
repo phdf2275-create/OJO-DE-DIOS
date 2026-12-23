@@ -1,6 +1,6 @@
 /* Compila El Ojo de Dios como web estática en panel-web/ojo-web. Uso: npm ci && npm run build */
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, rmSync, mkdirSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, rmSync, mkdirSync, readdirSync, statSync, cpSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const AQUI = dirname(fileURLToPath(import.meta.url)), JS = join(AQUI, '../frontend/assets/static/ojo/js'), SAL = join(AQUI, 'ojo-web');
@@ -16,6 +16,8 @@ const b = await build({ ...comun, entryPoints: [join(AQUI, 'estilo.css')], loade
 const nombre = (m, ext) => basename(Object.keys(m.metafile.outputs).find(f => f.endsWith(ext)));
 writeFileSync(join(SAL, 'assets/icono.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" fill="none" stroke="#D6AD55" stroke-width="1.8"><path d="M13 2l9.5 5.5v11L13 24l-9.500-5.500v-11z" fill="#181204"/><path d="M6.500 13S9 9 13 9s6.500 4 6.500 4-2.500 4-6.500 4-6.500-4-6.500-4z"/><circle cx="13" cy="13" r="1.800" fill="#D6AD55"/></svg>');
 writeFileSync(join(SAL, 'index.html'), readFileSync(join(AQUI, '../frontend/ui/screens/ojo/view/ojo.html'), 'utf8').replace('{{CSS}}', nombre(b, '.css')).replace('{{JS}}', nombre(a, '.js')));
-const l = [...readdirSync(SAL).filter(f => f !== 'assets'), ...readdirSync(join(SAL, 'assets')).map(f => 'assets/' + f)];
+/* Secciones con permisos (versiones, contenido, terminal, equipo): se publican tal cual y se cargan después del panel. */
+cpSync(join(AQUI, 'control'), join(SAL, 'assets/control'), { recursive: true });
+const l = [...readdirSync(SAL).filter(f => f !== 'assets'), ...readdirSync(join(SAL, 'assets'), { recursive: true }).map(f => 'assets/' + f).filter(f => statSync(join(SAL, f)).isFile())];
 let t = 0; for (const f of l) { const n = statSync(join(SAL, f)).size; t += n; console.log(String((n / 1024).toFixed(1)).padStart(8) + ' KB  ' + f); }
 console.log(`\nListo: ${l.length} archivos, ${(t / 1024).toFixed(0)} KB en ${SAL}`);

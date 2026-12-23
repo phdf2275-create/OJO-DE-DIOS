@@ -1,0 +1,46 @@
+apidatabase.zap.cloud {
+	reverse_proxy 127.0.0.1:8080
+}
+
+bulletstromroyalemultiplayer.zap.cloud {
+	reverse_proxy 127.0.0.1:7777
+}
+
+ojo-de-dios-hdf.zap.cloud {
+	@consultas {
+		path /
+		method POST OPTIONS
+	}
+	@eventos {
+		path /
+		method GET
+		header Accept *text/event-stream*
+	}
+	handle @consultas {
+		reverse_proxy 127.0.0.1:8080 {
+			header_up Host ojo-de-dios-hdf.zap.cloud
+		}
+	}
+	handle @eventos {
+		reverse_proxy 127.0.0.1:8080 {
+			header_up Host ojo-de-dios-hdf.zap.cloud
+		}
+	}
+	handle {
+		root * C:/HDF-SERVER/ojo-web
+		header {
+			X-Content-Type-Options nosniff
+			Referrer-Policy no-referrer
+			X-Frame-Options DENY
+			Cache-Control "no-store"
+		}
+		@disponible file /index.html
+		handle @disponible {
+			try_files {path} /index.html
+			file_server
+		}
+		handle {
+			respond "Ojo de Dios. Conexion preparada. Falta publicar el panel web." 200
+		}
+	}
+}

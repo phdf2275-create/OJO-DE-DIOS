@@ -5,6 +5,12 @@ incorpora los archivos de `dist/` al compilar. La interfaz usa HTML y CSS. Las p
 **Bevy 0.20** (Rust compilado a WebAssembly sobre WebGPU); Three.js dibuja el lobby y los menús, y es el
 motor de reserva en equipos sin WebGPU. La lógica del juego combina Rust y JavaScript/TypeScript.
 
+## Panel y servidor 1.1
+
+- **Panel ampliado** (`panel-web/control`): administradores con roles, actualizaciones del juego, modos y eventos en vivo, terminal y fallos.
+- **Servidor de la VPS** (`vps/`): API, salas, control del panel e instalador. Ver [vps/README.md](vps/README.md).
+- **Documentación**: [arquitectura](docs/ARQUITECTURA.md), [conexión con Claude por MCP](docs/CLAUDE-MCP.md) y [plan de pruebas](docs/PLAN-DE-PRUEBAS.md).
+
 ## Iniciar el juego
 
 Descomprime el proyecto. Instala [Rust estable](https://rustup.rs/) y los

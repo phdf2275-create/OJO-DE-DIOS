@@ -1,0 +1,4 @@
+# El instalador de la VPS compara archivos por huella: se guardan byte a byte.
+vps/** -text
+*.sh text eol=lf
+*.woff2 binary

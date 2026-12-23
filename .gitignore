@@ -7,3 +7,17 @@ node_modules/
 target/
 **/target/
 .netlify/
+
+# Claves y datos privados: nunca se suben
+*.pem
+*.key
+**/firma/
+ojo-acceso.json
+*.sqlite3
+*.sqlite3-*
+
+# Partes del paquete VPS que añade vps/montar.mjs
+/vps/ojo-web/
+/vps/caddy/*.exe
+*.zip
+*.rar

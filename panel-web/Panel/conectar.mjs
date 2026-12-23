@@ -5,7 +5,7 @@ export async function conectarPanel({
   url=URL_OJO, clave, alEstado=()=>{}, alDirecto=()=>{},
   alCambiarCuenta=()=>{}, alConexion=()=>{}
 }){
-  const api=crearOjo(url);
+  const api=(globalThis.OjoConector||crearOjo)(url); // control/conector.js añade usuarios, roles y renovación
   const {caduca}=await api.entrar(clave);
   const parar=api.escuchar(e=>{
     if(e.tipo==='inicio')alEstado(e);

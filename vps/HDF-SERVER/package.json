@@ -1,0 +1,19 @@
+{
+  "name": "hdf-server",
+  "version": "1.0.0",
+  "description": "",
+  "main": "multiplayer.mjs",
+  "type": "module",
+  "scripts": {
+    "api": "node api.mjs",
+    "multiplayer": "node multiplayer.mjs",
+    "test": "node --check api.mjs && node --check multiplayer.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "private": true
+}

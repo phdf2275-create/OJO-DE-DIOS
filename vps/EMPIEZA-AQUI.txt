@@ -1,0 +1,59 @@
+﻿OJO DE DIOS  |  Actualizar la VPS con el panel ampliado
+
+Qué trae: administradores con roles, bóveda de la VPS, actualizaciones del
+juego, modos y eventos en vivo, terminal MCP, fallos y arreglos.
+Las cuentas, partidas y salas del juego no se tocan: lo nuevo usa su propia
+base en datos\ojo.
+
+1. ANTES
+
+Guarda una copia de firma\ojo-firma.pem fuera de la VPS y no la compartas.
+Con ella se firman las actualizaciones: quien la tenga puede publicar en tu
+nombre, y si se pierde los juegos instalados no podrán volver a actualizarse.
+No la subas a Netlify ni a ninguna carpeta pública.
+
+El reinicio desconecta las salas y las sesiones del panel durante un momento.
+
+2. EN LA VPS
+
+Copia esta carpeta completa a C:\HDF-Netlify, revisa VPS.ps1, abre Windows
+PowerShell como administrador y ejecuta, una por una
+
+Set-Location C:\HDF-Netlify
+Unblock-File -LiteralPath .\VPS.ps1
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned -Force
+.\VPS.ps1 -Accion Actualizar
+
+El script prueba el paquete con datos temporales, hace copia, instala las
+claves en la carpeta privada y copia la web del panel. Si algo falla restaura
+la copia. No uses Instalar ni BaseNueva para esta operación.
+
+SERVIDOR ACTUALIZADO confirma el reinicio. Para revisar el estado
+
+.\VPS.ps1 -Accion Estado
+
+No abras al público los puertos 7777, 8080 ni 2019.
+
+Cuando termine y tengas tu copia, borra C:\HDF-Netlify\firma de la VPS: el
+servidor ya usa la suya en la carpeta privada.
+
+3. PRIMERA ENTRADA
+
+Abre https://ojo-de-dios-hdf.zap.cloud/ y pulsa Ctrl + F5. Deja el usuario
+vacío y usa tu contraseña de siempre. Si usas también la copia de Netlify,
+vuelve a subir allí la carpeta ojo-web: la antigua no conoce lo nuevo.
+
+Después
+  Mi perfil          vincula la VPS y, si quieres hablar con Claude en la
+                     Terminal, guarda tu clave de la API
+  Administradores    crea los accesos de tu equipo y las claves MCP
+  Actualizaciones    sube el .exe 0.13.0 como primera versión
+
+La VPS necesita Node 24 o posterior.
+
+4. LOS JUGADORES
+
+El .exe 0.12.0 no sabe actualizarse. Cada jugador instala el 0.13.0 a mano una
+sola vez; desde ahí las versiones llegan solas antes del login.
+
+Más información en la carpeta docs, junto a ojo-web.

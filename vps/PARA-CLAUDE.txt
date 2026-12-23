@@ -1,0 +1,36 @@
+﻿Revisa la integración del panel web El Ojo de Dios que ya existe y conserva
+su diseño. La página se publica en https://ojo-de-dios.netlify.app/ y se
+conecta directamente a la raíz de https://ojo-de-dios-hdf.zap.cloud/.
+Son dos orígenes distintos. La API de la VPS se está actualizando para
+aceptar el origen exacto del sitio de Netlify. No hace falta un proxy nuevo.
+
+1. Busca la validación que muestra "El panel solo funciona publicado en su
+dirección oficial". Si la aplicación limita location.origin, admite los
+orígenes exactos https://ojo-de-dios.netlify.app y https://ojo-de-dios-hdf.zap.cloud.
+Usa URL.origin sin barra final para comparar. No habilites otros sitios.
+Actualiza ese aviso para que aparezca solo en ubicaciones no admitidas.
+No asumas que el mensaje confirma un error de contraseña.
+
+2. Usa Panel/conectar.mjs de HDF-Cliente-Clave y el destino fijo del módulo
+Panel/ojo.mjs. La URL de API nunca debe obtenerse de window.location.origin.
+Al conectar, pasa url: 'https://ojo-de-dios-hdf.zap.cloud' y clave junto
+con los callbacks del panel. No reemplaces URL_OJO por el dominio Netlify.
+No uses rutas /admin, /v1/admin o /api ni una segunda conexión WebSocket.
+
+3. Para la sesión usa POST / con Content-Type application/json y cuerpo
+{op:'entrar', clave}. Las consultas usan POST / con Authorization Bearer.
+Los eventos usan fetch GET / con Accept text/event-stream y Authorization
+Bearer. El conector lo implementa. Mantén credentials:'omit'. La contraseña
+solo se introduce al entrar. Limpia los campos tras enviarla y conserva
+el token solo en memoria. Al cerrar sesión limpia los datos privados.
+
+4. Si existe una política Content-Security-Policy, permite en connect-src
+https://ojo-de-dios-hdf.zap.cloud manteniendo los demás destinos necesarios.
+Revisa también las cabeceras desplegadas, _headers y netlify.toml. No
+desactives la política y no uses no-cors ni comodines para resolver esto.
+
+5. Diferencia 401, 403, 429, 502 y fallos de conexión en la interfaz.
+No imprimas la contraseña, el token ni el cuerpo de acceso. Comprueba
+consulta, flujo en directo, cierre de sesión y reconexión. Entrega el
+proyecto actualizado y la compilación para publicar en el mismo sitio
+de Netlify. No modifiques el juego, la API de cuentas ni la base de datos.
