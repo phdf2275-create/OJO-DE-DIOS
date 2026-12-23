@@ -13,6 +13,7 @@ const conocidas = new Set([
   'b29dae8cc3f9e16bb2333944bde73dcae01d1ff993b2afd67004271b0ddba3d2',
   '6359c49614cc6493cd5a301cb0e3cbdbb9aef36833aba1ad4ddca6362a8deffc', // api.mjs del panel 1.1
   'be9c229867fddb06cd12d36d514f1ef50ad78124f7b37021c43f5d8d84dbb39d', // multiplayer.mjs del panel 1.1
+  '04d2f475a42e65b05b471caab63b654028b794c2325704c7c4bb2787e9734171', '4092923a467adbdab5d1891c75555e4c00cd0d12fbb3d994b8c1b0acceedae5a', // api.mjs y multiplayer.mjs con la conexión del juego
   '37461741eafb9469187d62762ea44b59e9146e7cac6478d98781008566f798f4',
 
   '0ad4c9c43d92fbc7c8350c0e03570a147af5ead439367d67bf4d19a152cb60e4', // package.json entregado

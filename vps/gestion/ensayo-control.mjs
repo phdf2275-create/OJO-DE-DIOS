@@ -66,7 +66,7 @@ try{
   await bien(yo,{op:'admin-cambiar',usuario:'mirona',activo:false});assert.equal((await op(mi.token,{op:'yo'})).s,401);assert.equal((await op(null,{op:'entrar',usuario:'mirona',clave:claveB})).s,401);
   await bien(yo,{op:'admin-crear',usuario:'normal',rol:'admin',clave:claveB});const no=await op(null,{op:'entrar',usuario:'normal',clave:claveB});assert.equal(no.rol,'admin');
   for(const o of ['yo','versiones','contenido','fallos','auditoria','aprobaciones','terminal-historial'])assert.equal((await op(no.token,{op:o})).s,200,o);
-  for(const o of ['admins','admin-crear','admin-cambiar','mcp-claves','mcp-crear','mcp-revocar','vps-guardar','vps-revocar','claude-guardar','claude-revocar'])assert.equal((await op(no.token,{op:o})).s,403,o);
+  for(const o of ['admins','admin-crear','admin-cambiar','admin-eliminar','mcp-claves','mcp-crear','mcp-revocar','vps-guardar','vps-revocar','claude-guardar','claude-revocar'])assert.equal((await op(no.token,{op:o})).s,403,o);
   assert.equal((await op(no.token,{op:'salir'})).s,200);assert.equal((await op(no.token,{op:'yo'})).s,401);assert.ok(await bien(yo,{op:'yo'}));
   ok('Administrador: ve y gestiona el panel, sin crear usuarios ni tocar la VPS. Al salir sólo se cierra su sesión.');
   ok('Roles aplicados en el servidor. Una renovación repetida cierra la sesión copiada. Un acceso desactivado sale al momento.');

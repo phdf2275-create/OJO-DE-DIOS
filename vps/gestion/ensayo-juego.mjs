@@ -40,6 +40,14 @@ try{
   assert.equal((await op(null,{op:'entrar',usuario:'nadie',clave:frase})).s,401);assert.equal((await op(null,{op:'entrar',usuario:'mira',clave:'no es esta clave larga'})).s,401);
   const aud=JSON.stringify(await bien(yo,{op:'auditoria',buscar:'acceso-fallido'}));assert.ok(aud.includes('Ese usuario no existe')&&aud.includes('La contraseña no coincide')&&!aud.includes('nadie')&&!aud.includes('no es esta'));
   ok('Una persona creada en el panel entra con su usuario y contraseña, aunque se copien con espacios. Auditoría dice por qué falla un acceso.');
+  await bien(yo,{op:'admin-crear',usuario:'jefe2',rol:'super_admin',clave:frase});const j2=(await op(null,{op:'entrar',usuario:'jefe2',clave:frase})).token;
+  await bien(j2,{op:'vps-guardar',servidor:'127.0.0.1',puerto:1,protocolo:'ssh',usuario_vps:'x',secreto:'y'});const mcp=(await bien(j2,{op:'mcp-crear',nombre:'suya',permisos:['lectura']})).clave;
+  const conMcp=()=>fetch(url+'/v1/mcp',{method:'POST',headers:cab(mcp),body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list'})}).then(r=>r.status);assert.equal(await conMcp(),200);
+  assert.equal((await op(j2,{op:'admin-eliminar',usuario:'jefe2'})).s,400);assert.equal((await op(j2,{op:'admin-eliminar',usuario:'propietario'})).s,400);assert.equal((await op(yo,{op:'admin-eliminar'})).s,400);assert.equal((await op(ad,{op:'admin-eliminar',usuario:'mira'})).s,403);
+  assert.equal((await bien(yo,{op:'admin-eliminar',usuario:'jefe2'})).claves,1);assert.equal((await op(j2,{op:'yo'})).s,401);assert.equal((await op(null,{op:'entrar',usuario:'jefe2',clave:frase})).s,401);assert.equal(await conMcp(),401);assert.equal((await op(yo,{op:'admin-eliminar',usuario:'jefe2'})).s,404);
+  const eq=await bien(yo,{op:'admins'});assert.ok(!eq.lista.some(x=>x.usuario==='jefe2')&&!eq.vps.includes('jefe2')&&eq.lista.some(x=>x.usuario==='mira'));assert.ok(JSON.stringify(await bien(yo,{op:'auditoria',buscar:'admin-eliminar'})).includes('jefe2'));
+  await bien(yo,{op:'admin-crear',usuario:'jefe2',rol:'viewer',clave:frase});assert.equal((await op(j2,{op:'yo'})).s,401);assert.equal((await (await fetch(url,{method:'POST',headers:cab(null,'10.0.0.7'),body:JSON.stringify({op:'entrar',usuario:'jefe2',clave:frase})})).json()).rol,'viewer');await bien(yo,{op:'admin-eliminar',usuario:'jefe2'});
+  ok('Eliminar a una persona: sale al momento, no puede volver a entrar y pierde sus claves. Nadie se elimina a sí mismo ni al propietario.');
 
   /* --- cuentas de juego --- */
   const pass=randomBytes(12).toString('hex'),alta=async n=>{const r=await J(null,'/v1/auth/register',{email:n.toLowerCase()+'@example.com',name:n,password:pass});assert.ok(r.s<300,JSON.stringify(r));return r;};

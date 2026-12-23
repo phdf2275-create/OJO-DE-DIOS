@@ -53,7 +53,8 @@ export function crearControl({ datos, reservado, Fallo, limitar, cuerpo, permiti
   const OPS = {
     yo: ['lectura', (b, yo) => ({ usuario: yo.usuario, rol: yo.rol, permisos: yo.permisos, vps: boveda.ficha(claveVps(yo.usuario)), claude: boveda.ficha('anthropic'), firma: ctl.publica })],
     admins: ['admins', () => ({ lista: admins.lista(), roles: ROLES, vps: boveda.fichas('vps:').map(v => v.clave.slice(4)) })],
-    'admin-crear': ['admins', admins.crear], 'admin-cambiar': ['admins', admins.cambiar], 'admin-probar': ['admins', admins.probar], ...juego.OPS,
+    'admin-crear': ['admins', admins.crear], 'admin-cambiar': ['admins', admins.cambiar], 'admin-probar': ['admins', admins.probar],
+    'admin-eliminar': ['admins', (b, yo) => { const r = admins.eliminar(b, yo); boveda.borrar(claveVps(r.usuario)); return r; }], ...juego.OPS,
     auditoria: ['lectura', b => ({ filas: q("SELECT id,fecha,quien,accion,objeto,detalle FROM auditoria WHERE (?='' OR instr(lower(quien||' '||accion||' '||objeto||' '||detalle),lower(?))) AND (? = 0 OR id<?) ORDER BY id DESC LIMIT 100").all(String(b.buscar ?? ''), String(b.buscar ?? ''), Number(b.antes) || 0, Number(b.antes) || 0), intacta: b.comprobar ? ctl.auditoriaIntacta() : undefined })],
     'vps-guardar': ['secretos', guardarVps], 'vps-probar': ['lectura', (b, yo) => probarVps(claveVps(yo.usuario))],
     'vps-revocar': ['secretos', (b, yo) => { const u = String(b.usuario_panel ?? yo.usuario); if (!boveda.borrar(claveVps(u))) error(404, 'No hay ninguna VPS vinculada.'); auditar(yo.usuario, 'vps-revocar', u); return { ok: true }; }],

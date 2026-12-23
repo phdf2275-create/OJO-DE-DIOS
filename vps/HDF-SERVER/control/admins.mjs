@@ -59,6 +59,7 @@ export function crearAdmins(ctl, { verificarDueno, error, cerrada = () => {} }) 
       const ok = await probar(b.clave, t => u === DUENO ? verificarDueno(t) : coincide(t, a?.acceso));
       // El motivo sólo se ve en Auditoría, ya dentro del panel. Un usuario desconocido no se copia: podría ser una contraseña escrita en el campo equivocado.
       if (!ok || !a) { const e = a ? null : q('SELECT usuario FROM admins WHERE usuario=?').get(u); auditar(a || e ? u : 'desconocido', 'acceso-fallido', '', { motivo: a ? 'La contraseña no coincide' : e ? 'El acceso está desactivado' : 'Ese usuario no existe' }); error(401, 'Contraseña incorrecta.'); }
+      if (!q('SELECT 1 FROM admins WHERE usuario=? AND activo=1').get(u)) error(401, 'Contraseña incorrecta.');   // lo eliminaron o desactivaron mientras se comprobaba
       cerrarDe(u); q('UPDATE admins SET ultimo=? WHERE usuario=?').run(Date.now(), u); auditar(u, 'entrar');
       return emitir(u);
     },
@@ -97,6 +98,18 @@ export function crearAdmins(ctl, { verificarDueno, error, cerrada = () => {} }) 
       tx(() => q('UPDATE admins SET rol=?,activo=?,acceso=? WHERE usuario=?').run(b.rol ?? a.rol, b.activo === undefined ? a.activo : b.activo ? 1 : 0, h, u));
       cerrarDe(u);   // cualquier cambio obliga a entrar otra vez
       auditar(yo.usuario, 'admin-cambiar', u, { rol: b.rol, activo: b.activo, clave_cambiada: b.clave !== undefined }); return { usuario: u };
+    },
+    /** Borra el acceso y todo lo que abría: sesiones, claves MCP que creó y su historial de Terminal. La auditoría se conserva. */
+    eliminar(b, yo) {
+      if (typeof b.usuario !== 'string' || !b.usuario.trim()) error(400, 'Falta el usuario.');
+      const u = nombre(b.usuario), a = q('SELECT rol FROM admins WHERE usuario=?').get(u); if (!a) error(404, 'Ese usuario no existe.');
+      if (u === DUENO) error(400, 'El propietario no se puede eliminar.');
+      if (u === yo.usuario) error(400, 'No puedes eliminar tu propio usuario.');
+      const claves = tx(() => {
+        q('DELETE FROM admins WHERE usuario=?').run(u); q('DELETE FROM terminal WHERE usuario=?').run(u);
+        return Number(q('UPDATE claves_mcp SET revocada=? WHERE por=? AND revocada IS NULL').run(Date.now(), u).changes);
+      });
+      cerrarDe(u); auditar(yo.usuario, 'admin-eliminar', u, { rol: a.rol, claves_mcp_revocadas: claves }); return { usuario: u, claves };
     },
   };
 }
