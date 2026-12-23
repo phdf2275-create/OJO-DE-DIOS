@@ -60,7 +60,47 @@ function presencia(){
     for(const c of miembros)if(c.uid)lista.push({id:c.id,sala:nombres.get(room),uid:c.uid,ref:c.ref,desde:c.desde});
   }
   for (const k of nombres.keys())if(!rooms.has(k))nombres.delete(k);
-  puente({ojo:'presencia',lista});
+  const fichas=[],t=Date.now();
+  for(const [id,f] of anuncios){
+    if(t-f.t>30000||!rooms.has(f.room)){anuncios.delete(id);continue;}
+    if(nombres.has(f.room))fichas.push({sala:nombres.get(f.room),...f.ficha});
+  }
+  puente({ojo:'presencia',lista,fichas});
+}
+/* Los anfitriones anuncian su sala en un canal común. Se guarda lo que enseña el panel, nunca el código para entrar. */
+const DIRECTORIO='bsr-salas-v1',anuncios=new Map(),vetos=new Map();
+const corto=(v,n)=>typeof v==='string'?v.replace(/[<>&"'`\p{Cc}]/gu,'').slice(0,n):'';
+const numero=v=>Number.isFinite(v)?v:0;
+function anotar(ws,m){
+  const r=m.room;
+  if(m.type==='fuera'){if(anuncios.get(m.id)?.ws===ws.id)anuncios.delete(m.id);return;}
+  if(m.type!=='sala'||!r||!/^[a-f0-9]{16}$/.test(r.id)||!Array.isArray(r.players)||anuncios.size>=512&&!anuncios.has(r.id))return;
+  const previo=anuncios.get(r.id);if(previo&&previo.ws!==ws.id&&Date.now()-previo.t<30000)return;
+  const players=r.players.slice(0,16).map(p=>({pid:corto(p?.pid,16),name:corto(p?.name,16)}));
+  // Sala real a la que pertenece: en la que está, con su pase, la cuenta del anfitrión.
+  let room=previo?.room;
+  if(typeof m.key==='string'&&rooms.has('bsr-'+m.key))room='bsr-'+m.key;
+  else if(!room||!rooms.has(room))room=[...rooms.keys()].find(k=>/^bsr-WSR-[A-Z0-9]{4}$/.test(k)&&[...rooms.get(k)].some(c=>c.pid&&c.pid===players[0]?.pid));
+  if(!room)return;
+  const g=r.rules&&typeof r.rules==='object'?r.rules:{},reglas={};
+  for(const [k,v] of Object.entries(g).slice(0,40))if(/^[a-zA-Z]{1,24}$/.test(k)&&(typeof v==='boolean'||Number.isFinite(v)||typeof v==='string'))reglas[k]=typeof v==='string'?corto(v,24):v;
+  anuncios.set(r.id,{ws:ws.id,t:Date.now(),room,ficha:{id:r.id,name:corto(r.name,40),format:corto(r.format,12),map:corto(r.map,40),max:numero(r.max),privacy:corto(r.privacy,12),count:numero(r.count),round:numero(r.round),players,rules:reglas}});
+}
+/** Órdenes del panel. Los juegos nuevos las entienden; en los anteriores, expulsar y cerrar cortan la conexión. */
+function orden(m){
+  const base=[...nombres].find(([,id])=>id===m.sala)?.[0].replace(/-p$/,'');
+  const salas=base?[base,base+'-p']:[],dentro=()=>salas.flatMap(r=>[...rooms.get(r)||[]]);
+  const decir=x=>{const t=JSON.stringify({type:'admin',do:x});for(const c of dentro())send(c,t);};
+  const cortar=(cond,ms)=>setTimeout(()=>{for(const c of wss.clients)if(cond(c))c.close(1008,'Decision del equipo del juego');},ms).unref();
+  if(m.hacer==='expulsar'){
+    if(base){vetos.set(m.uid+'|'+base,Date.now()+3600000);decir({k:'expulsar',pid:m.pid});cortar(c=>c.uid===m.uid&&salas.includes(c.room),700);}
+    else cortar(c=>c.uid===m.uid,0);
+  }
+  if(!base)return;
+  if(m.hacer==='cerrar'){decir({k:'cerrar'});const l=new Set(dentro());cortar(c=>l.has(c),1500);}
+  if(m.hacer==='anuncio')decir({k:'anuncio',txt:m.txt});
+  if(m.hacer==='reglas')decir({k:'reglas',reglas:m.reglas});
+  if(m.hacer==='partida')decir(m.orden);
 }
 function admitir(ws,room){
   if(ws.readyState!==WebSocket.OPEN)return;
@@ -75,19 +115,24 @@ function admitir(ws,room){
 }
 if(process.send){
   process.on('message',m=>{
+    if(m.ojo==='orden')return orden(m);
     for(const ws of wss.clients){
       if(m.ojo==='respuesta' && m.id===ws.id && ws.pendiente){
         if(!m.uid){ws.close(1008,'Acceso rechazado');continue;}
-        ws.uid=m.uid;ws.ref=m.ref;
-        const r=ws.pendiente;ws.pendiente=null;admitir(ws,r);
+        ws.uid=m.uid;ws.ref=m.ref;ws.pid=m.pid;
+        const r=ws.pendiente;ws.pendiente=null;
+        if(vetos.get(ws.uid+'|'+r)>Date.now()){ws.close(1008,'Decision del equipo del juego');continue;}
+        admitir(ws,r);
       }
       if(m.ojo==='expulsar' && m.id===ws.id)ws.close(1008,'Sesion finalizada');
     }
   });
   setInterval(presencia,3000).unref();
+  // Pide a los anfitriones que se anuncien: así el panel ve las salas aunque nadie abra la lista del juego.
+  setInterval(()=>{for(const c of rooms.get(DIRECTORIO)||[])send(c,'{"type":"lista?"}');for(const [k,t] of vetos)if(t<Date.now())vetos.delete(k);},10000).unref();
   setTimeout(presencia,250).unref();
 }
-const reserved = new Set(['joined','peer-joined','peer-left','error','pong']);
+const reserved = new Set(['joined','peer-joined','peer-left','error','pong','admin']);
 wss.on('connection', ws => {
   ws.id = randomUUID();
   ws.alive = true;
@@ -126,6 +171,7 @@ wss.on('connection', ws => {
     if (msg.type === 'ping') return send(ws, '{"type":"pong"}');
     if (['token','password','authorization','code','ticket'].some(k => Object.hasOwn(msg,k)))
       return ws.close(1008, 'Do not send credentials');
+    if(ws.room===DIRECTORIO&&process.connected)anotar(ws,msg);
     // Solo el servidor decide la sala y el identificador de conexion.
     delete msg.room;
     others(ws, { ...msg, from:ws.id });

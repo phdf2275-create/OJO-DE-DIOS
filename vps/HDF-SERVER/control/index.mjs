@@ -1,4 +1,4 @@
-// Une los módulos y reparte: rutas públicas para el juego (/v1/ota, /v1/contenido, /v1/vivo, /v1/fallos),
+// Une los módulos y reparte: rutas públicas para el juego (/v1/ota, /v1/contenido, /v1/vivo, /v1/fallos, /v1/live, /v1/codes, /v1/report),
 // el servidor MCP (/v1/mcp) y las operaciones del panel (POST / con {op}).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,9 +12,10 @@ import { crearFallos } from './fallos.mjs';
 import { crearHerramientas } from './herramientas.mjs';
 import { crearTerminal } from './terminal.mjs';
 import { crearMcp } from './mcp.mjs';
+import { crearJuego } from './juego.mjs';
 
 const MAX_VIVO = 4000;
-export function crearControl({ datos, reservado, Fallo, limitar, cuerpo, permitidos, verificarDueno, avisarPanel, cerrada }) {
+export function crearControl({ datos, reservado, Fallo, limitar, cuerpo, permitidos, verificarDueno, avisarPanel, cerrada, puente }) {
   const error = (estado, motivo) => { throw new Fallo(estado, motivo); };
   const ctl = abrirControl({ datos, reservado }), { q, auditar, almacen, boveda } = ctl, vivos = new Set(), sal = azar();
   /** Avisa al panel y, si no es interno, también a los juegos abiertos. */
@@ -25,6 +26,7 @@ export function crearControl({ datos, reservado, Fallo, limitar, cuerpo, permiti
   setInterval(() => { for (const r of vivos) if (r.destroyed || r.writableLength > 65536) { r.destroy(); vivos.delete(r); } else r.write(': pulso\n\n'); }, 20000).unref();
   const ota = crearOta(ctl, { error, emitir }), contenido = crearContenido(ctl, { error, emitir }), fallos = crearFallos(ctl, { error, emitir, ota });
   const registros = reservado && path.join(reservado, 'logs'), herramientas = crearHerramientas(ctl, { error, emitir, ota, contenido, fallos, registros });
+  const juego = crearJuego(ctl, { error, emitir, limitar, cuerpo, puente });
   const terminal = crearTerminal(ctl, { error, herramientas }), mcp = crearMcp(ctl, { error, herramientas });
   const admins = crearAdmins(ctl, { verificarDueno, error, cerrada: f => { terminal.olvidar(f); cerrada(f); } });
 
@@ -51,7 +53,7 @@ export function crearControl({ datos, reservado, Fallo, limitar, cuerpo, permiti
   const OPS = {
     yo: ['lectura', (b, yo) => ({ usuario: yo.usuario, rol: yo.rol, permisos: yo.permisos, vps: boveda.ficha(claveVps(yo.usuario)), claude: boveda.ficha('anthropic'), firma: ctl.publica })],
     admins: ['admins', () => ({ lista: admins.lista(), roles: ROLES, vps: boveda.fichas('vps:').map(v => v.clave.slice(4)) })],
-    'admin-crear': ['admins', admins.crear], 'admin-cambiar': ['admins', admins.cambiar],
+    'admin-crear': ['admins', admins.crear], 'admin-cambiar': ['admins', admins.cambiar], 'admin-probar': ['admins', admins.probar], ...juego.OPS,
     auditoria: ['lectura', b => ({ filas: q("SELECT id,fecha,quien,accion,objeto,detalle FROM auditoria WHERE (?='' OR instr(lower(quien||' '||accion||' '||objeto||' '||detalle),lower(?))) AND (? = 0 OR id<?) ORDER BY id DESC LIMIT 100").all(String(b.buscar ?? ''), String(b.buscar ?? ''), Number(b.antes) || 0, Number(b.antes) || 0), intacta: b.comprobar ? ctl.auditoriaIntacta() : undefined })],
     'vps-guardar': ['secretos', guardarVps], 'vps-probar': ['lectura', (b, yo) => probarVps(claveVps(yo.usuario))],
     'vps-revocar': ['secretos', (b, yo) => { const u = String(b.usuario_panel ?? yo.usuario); if (!boveda.borrar(claveVps(u))) error(404, 'No hay ninguna VPS vinculada.'); auditar(yo.usuario, 'vps-revocar', u); return { ok: true }; }],
@@ -70,9 +72,9 @@ export function crearControl({ datos, reservado, Fallo, limitar, cuerpo, permiti
   /* ---------------- rutas públicas ---------------- */
   const equipoDe = v => /^[\w-]{16,64}$/.test(v ?? '') ? sha(v).slice(0, 24) : null, VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
   async function publico(req, res, ip) {
-    const url = new URL(req.url, 'http://x'), p = url.pathname; if (!/^\/v1\/(ota|contenido|vivo|fallos|mcp)(\/|$)/.test(p)) return false;
+    const url = new URL(req.url, 'http://x'), p = url.pathname; if (!/^\/v1\/(ota|contenido|vivo|fallos|mcp|live|codes|report)(\/|$)/.test(p)) return false;
     const o = req.headers.origin, h = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Origin', 'X-Content-Type-Options': 'nosniff' };
-    if (permitidos.has(o)) Object.assign(h, { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'content-type', 'Access-Control-Max-Age': '3600' });
+    if (permitidos.has(o)) Object.assign(h, { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'authorization, content-type', 'Access-Control-Max-Age': '3600' });
     const json = (s, v) => { res.writeHead(s, h).end(v === null ? undefined : JSON.stringify(v)); return true; };
     try {
       if (req.method === 'OPTIONS') return json(204, null);
@@ -99,6 +101,7 @@ export function crearControl({ datos, reservado, Fallo, limitar, cuerpo, permiti
         if (o && !permitidos.has(o)) error(403, 'Origen no permitido.'); limitar('fallos|' + ip, 12); const b = await cuerpo(req, 128 * 1024), equipo = equipoDe(b.equipo);
         if (!equipo || !VERSION.test(b.version ?? '') || !Array.isArray(b.fallos) || !b.fallos.length) error(400, 'Informe incorrecto.'); return json(200, fallos.recibir(b.fallos, { version: b.version, equipo, red: sha(sal + ip).slice(0, 16) }));
       }
+      const delJuego = await juego.ruta(req, p, ip); if (delJuego !== undefined) return json(200, delJuego);
       if (p === '/v1/mcp') {
         if (o) error(403, 'El servidor MCP no se usa desde páginas web.'); limitar('mcp-ip|' + ip, 240); const yo = mcp.identidad(req);
         if (req.method !== 'POST') { h.Allow = 'POST'; error(405, 'Usa POST.'); }
@@ -108,5 +111,5 @@ export function crearControl({ datos, reservado, Fallo, limitar, cuerpo, permiti
     } catch (e) { if (res.headersSent) { res.destroy(); return true; } if (e instanceof Fallo) return json(e.estado, e.cuerpo); console.error('[control]', e); return json(503, { ok: false, reason: 'El servidor no puede atender esto ahora.' }); }
   }
   auditar('sistema', 'arranque', process.version);
-  return { publico, admins, terminal, operar, conoce: op => Object.hasOwn(OPS, op), comparar };
+  return { publico, admins, juego, terminal, operar, conoce: op => Object.hasOwn(OPS, op), comparar };
 }

@@ -1,28 +1,30 @@
-/* Extrae del código del juego los catálogos que muestra el panel (valores de serie). Uso: node generar-catalogo.mjs */
+/* Extrae del código del juego los catálogos que muestra el panel (valores de serie) y los planos de los mapas.
+   Uso: node generar-catalogo.mjs <carpeta «frontend» del juego completo>   →  catalogo.json y planos.json */
 import { build } from 'esbuild';
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-const AQUI = dirname(fileURLToPath(import.meta.url)), RAIZ = join(AQUI, '..', 'frontend');
+const AQUI = dirname(fileURLToPath(import.meta.url)), RAIZ = resolve(process.argv[2] ?? join(AQUI, '..', 'frontend'));
+if (!existsSync(join(RAIZ, 'game/cosmetics/themes.js'))) throw Error('Indica la carpeta «frontend» del juego completo: este repositorio sólo guarda una parte.');
 const SUST = {
-  'themes.js': 'export const T={},THEMES=[],SLOTS=[],RARITY={comun:{price:0,cur:"gold"}};',
-  'weapon-shapes.js': 'export const armoryShape=()=>[];',
   'emote-moves': 'export const MOVES={},MOVE_DEFAULT={dur:1,key:0};',
-  'live.js': 'export const onLive=()=>{},priceOf=(k,b)=>b,currencyOf=(k,b)=>b,isHidden=()=>false,tune=(k,b)=>b;',
+  'live.js': 'export const onLive=()=>{},priceOf=(k,b)=>b,currencyOf=(k,b)=>b,isHidden=()=>false,isOff=()=>false,skinOff=()=>false,cut=()=>false,tune=(k,b)=>b;',
 };
 const entrada = `
-import { ARMORY, ARMORY_CATS, ARMORY_SKINS, HDF_PACKS, STOCK_PRICES } from './game/weapons/weapon-catalog.js';
-import { FINISHES, CORE_SKINS, STOCK_PAINTS } from './game/weapons/attachments.js';
+import { ARMORY, ARMORY_CATS, ARMORY_SKINS, HDF_PACKS, STOCK_PRICES, WEAPONS } from './game/weapons/weapon-catalog.js';
+import { FINISHES, CORE_SKINS, STOCK_PAINTS, WORKSHOP, specOf, modKey } from './game/weapons/attachments.js';
 import { stockOf } from './game/weapons/weapon-combat';
 import { EMOTES, DEATH_FX, STOCK_EXPRESSIONS } from './game/cosmetics/expressions';
-import { QUEUES, MAP_POOL } from './game/match/match-rules';
-export { ARMORY, ARMORY_CATS, ARMORY_SKINS, HDF_PACKS, STOCK_PRICES, FINISHES, CORE_SKINS, STOCK_PAINTS, stockOf, EMOTES, DEATH_FX, STOCK_EXPRESSIONS, QUEUES, MAP_POOL };`;
+import { QUEUES, MAP_POOL, STOCK_CHEST, STOCK_CHANCE } from './game/match/match-rules';
+import { GAME_MAPS, TRAINING_MAP, MAP_VARIANT, mapFile } from './game/maps/map-catalog';
+import { THEMES, RARITY } from './game/cosmetics/themes.js';
+export { WEAPONS, WORKSHOP, specOf, modKey, STOCK_CHEST, STOCK_CHANCE, GAME_MAPS, TRAINING_MAP, MAP_VARIANT, mapFile, THEMES, RARITY, ARMORY, ARMORY_CATS, ARMORY_SKINS, HDF_PACKS, STOCK_PRICES, FINISHES, CORE_SKINS, STOCK_PAINTS, stockOf, EMOTES, DEATH_FX, STOCK_EXPRESSIONS, QUEUES, MAP_POOL };`;
 const tmp = join(tmpdir(), `hdf-cat-${process.pid}.mjs`);
 await build({ stdin: { contents: entrada, resolveDir: RAIZ, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', outfile: tmp, logLevel: 'error',
-  plugins: [{ name: 'sustitutos', setup(b) { b.onResolve({ filter: /(themes\.js|weapon-shapes\.js|emote-moves|live\.js)$/ }, a => ({ path: Object.keys(SUST).find(k => a.path.endsWith(k)), namespace: 'sust' })); b.onLoad({ filter: /.*/, namespace: 'sust' }, a => ({ contents: SUST[a.path] })); } }] });
+  plugins: [{ name: 'sustitutos', setup(b) { b.onResolve({ filter: /(emote-moves|live\/live\.js)$/ }, a => ({ path: Object.keys(SUST).find(k => a.path.endsWith(k)), namespace: 'sust' })); b.onLoad({ filter: /.*/, namespace: 'sust' }, a => ({ contents: SUST[a.path] })); } }] });
 const C = await import(pathToFileURL(tmp).href);
-const RAR = { C: 0, R: 1, E: 2, L: 3, S: 4 }, RAR2 = { comun: 0, raro: 1, epico: 2, legendario: 3 }, r = (v, d = 0) => Number(v.toFixed(d));
+const RAR = { C: 0, R: 1, E: 2, L: 3, S: 4 }, RAR2 = { comun: 0, raro: 1, epico: 2, legendario: 3, premium: 4 }, r = (v, d = 0) => Number(v.toFixed(d));
 const cur = p => ({ precio: p.hdf || p.gold || 0, moneda: p.hdf ? 'diam' : 'oro' });
 const M3 = { melee: 'Cuerpo a cuerpo', pistola: 'Pistola', escopeta: 'Escopeta', subfusil: 'Subfusil', rifle: 'Rifle', franco: 'Francotirador', explosivo: 'Lanzador', secreta: 'Cuerpo a cuerpo' };
 const N3 = { 'Telera de pan': ['Francotirador', 'Telera'], 'Salami Indubeca': ['Pistola', 'Salami'], 'Machete táctico': ['Cuerpo a cuerpo', 'Machete'], 'Lanzagranadas de tambor': ['Lanzador', 'Racimo'] };
@@ -33,6 +35,19 @@ C.ARMORY_SKINS.forEach(([k, n], i) => i && items.push({ id: 's:' + k, n: i, tipo
 Object.keys(C.FINISHES).filter(k => !C.CORE_SKINS.includes(k)).forEach((k, i) => items.push({ id: 'f:' + k, n: i + 1, tipo: 'pintura', color: C.FINISHES[k][2], nombre: 'Pintura ' + C.FINISHES[k][0], cat: 'Pintura del Taller', rareza: 1, moneda: 'oro', precio: C.STOCK_PAINTS[k] }));
 C.EMOTES.forEach((e, i) => items.push({ id: 'e:' + e.id, n: i + 1, tipo: 'emote', nombre: 'Emote ' + e.name, cat: 'Emote', desc: e.desc, rareza: RAR2[e.rarity], ...cur(C.STOCK_EXPRESSIONS[e.id]) }));
 C.DEATH_FX.forEach((e, i) => items.push({ id: 'x:' + e.id, n: i + 1, tipo: 'efecto', nombre: 'Efecto ' + e.name, cat: 'Efecto de muerte', desc: e.desc, rareza: RAR2[e.rarity], ...cur(C.STOCK_EXPRESSIONS[e.id]) }));
-const cat = { items, paquetes: C.HDF_PACKS.map((p, i) => ({ id: p.id, n: i + 1, d: p.hdf + p.bonus, u: C.STOCK_PRICES.packs[i] })), tasa: C.STOCK_PRICES.rate, mapas: [...C.MAP_POOL], colas: Object.values(C.QUEUES).map(q => ({ id: q.queue, formato: q.format, max: q.maxPlayers, clasif: q.ranked, mapas: q.mapPool })) };
+for (const [i, t] of C.THEMES.entries()) { const p = C.RARITY[t.rarity]; items.push({ id: 't:' + t.id, n: i + 1, tipo: 'traje', nombre: 'Traje ' + t.name, cat: 'Traje', rareza: RAR2[t.rarity], precio: p.price, moneda: p.cur === 'hdf' ? 'diam' : 'oro', col: [t.c.base, t.c.dark, t.c.glow ?? t.c.accent] }); }
+C.WEAPONS.g.forEach(([id, d], i) => items.push({ id: 'w:' + id, n: i + 1, tipo: 'granada', nombre: 'Granada ' + (id === 'Frag' ? 'de fragmentación' : id), cat: 'Granada', desc: d, rareza: 0, moneda: 'oro', precio: 0, gratis: true }));
+const FAM = { ...C.ARMORY_CATS, gun: 'Armas de fuego' }, piezas = new Map();
+for (const w of C.WORKSHOP) { const s = C.specOf(w.id); for (const x of s.slots) for (const o of x.opts) if (o.id !== 'serie') { const id = 'm:' + C.modKey(s, x.id, o.id), p = piezas.get(id); if (p) p.armas.push(w.name); else piezas.set(id, { id, tipo: 'pieza', nombre: o.name ?? o.n ?? o.label ?? o.id, cat: x.label, fam: FAM[s.fam] ?? w.name, rareza: 0, moneda: 'oro', precio: o.base, armas: [w.name] }); } }
+items.push(...[...piezas.values()].map(({ armas, ...p }, i) => ({ ...p, n: i + 1, desc: `Pieza del Taller para ${armas.length > 3 ? p.fam.toLowerCase() + ` (${armas.length} armas)` : armas.join(', ')}` })));
+const cat = { items, cats: C.ARMORY_CATS, cofre: { prob: Math.round(C.STOCK_CHANCE * 100), r: ['C', 'R', 'E', 'L'].map(k => Math.round(C.STOCK_CHEST[k] * 100)) }, paquetes: C.HDF_PACKS.map((p, i) => ({ id: p.id, n: i + 1, d: p.hdf + p.bonus, u: C.STOCK_PRICES.packs[i] })), tasa: C.STOCK_PRICES.rate, mapas: [...C.MAP_POOL], colas: Object.values(C.QUEUES).map(q => ({ id: q.queue, formato: q.format, max: q.maxPlayers, clasif: q.ranked, mapas: q.mapPool })) };
 writeFileSync(join(AQUI, 'catalogo.json'), JSON.stringify(cat));
 console.log(items.length + ' artículos', Object.entries(Object.groupBy(items, x => x.tipo)).map(([k, l]) => k + ' ' + l.length).join(', '));
+/* Planos: cada caja de colisión como [x, z, ancho, fondo, base, altura] en decímetros, con la esquina del mapa en 0,0. */
+const planos = {};
+for (const m of [...C.GAME_MAPS, C.TRAINING_MAP]) {
+  const d = JSON.parse(readFileSync(join(RAIZ, 'assets/static', C.mapFile(m, C.MAP_VARIANT, 'json')))), [W, H] = d.size_xz, dm = v => Math.round(v * 10);
+  planos[m.name] = { W, H, r: d.colliders.filter(c => c.max[1] > .3 && (c.max[0] - c.min[0]) * (c.max[2] - c.min[2]) > .12).map(({ min: a, max: b }) => [dm(a[0] + W / 2), dm(a[2] + H / 2), Math.max(1, dm(b[0] - a[0])), Math.max(1, dm(b[2] - a[2])), dm(a[1]), dm(b[1])]) };
+}
+writeFileSync(join(AQUI, 'planos.json'), JSON.stringify(planos));
+console.log(Object.entries(planos).map(([n, p]) => `${n}: ${p.r.length} cajas`).join(', '));

@@ -11,6 +11,7 @@ const normal=b=>b.toString('utf8').replace(/^\uFEFF/,'').replace(/\r\n/g,'\n').t
 const conocidas = new Set([
   '7327d1a156c4fdf1b9753ab7b7a3a607cf610bdaac864bb3b8f7b4a5a4a1574a',
   'b29dae8cc3f9e16bb2333944bde73dcae01d1ff993b2afd67004271b0ddba3d2',
+  '6359c49614cc6493cd5a301cb0e3cbdbb9aef36833aba1ad4ddca6362a8deffc', // api.mjs del panel 1.1
   '37461741eafb9469187d62762ea44b59e9146e7cac6478d98781008566f798f4',
 
   '0ad4c9c43d92fbc7c8350c0e03570a147af5ead439367d67bf4d19a152cb60e4', // package.json entregado

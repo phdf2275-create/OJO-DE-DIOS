@@ -34,19 +34,6 @@ function modal(tit,cuerpo,o={}){_foco=document.activeElement;_al=o.al;$('#velo')
 function cerrar(){$('#velo').classList.remove('on');$('#velo').innerHTML='';_foco?.focus?.()}
 const confirmar=(tit,txt,si,fn,o={})=>modal(tit,`<p>${txt}</p>`,{si,c:o.c||'rojo',al:fn});
 
-/* — Pendiente de integración: controles visibles pero sin función, para no aparentar cambios que el juego no recibe — */
-const PEND='Pendiente de integración',T_PEND=PEND+': el servidor todavía no admite esta función';
-const chP=()=>chip(PEND,'oro');
-const bp=(t,o={})=>bt(t,'',{...o,off:1,t:T_PEND});
-const apaga=x=>x.replace(/<(input|select)/,`<$1 disabled title="${T_PEND}"`);
-const ip=(id,o={})=>apaga(inp(id,o.v??'',o)),sp=(id,ops,o={})=>apaga(sel(id,ops,o.v??'',o));
-const swp=et=>`<button type="button" class="sw nd" role="switch" aria-checked="false" aria-label="${h(et)}: estado desconocido" disabled title="${T_PEND}"></button>`;
-const vp=t=>`<div class="vacio pendi">${ic('capas')}<b>${PEND}</b><span>${t}</span></div>`;
-const kp=(t,s,o={})=>kpi(t,'—',PEND,{...o,x:`<span class="peq tenue">${s}</span>`});
-const tp=(cab,t,s)=>tabla(cab,[`<tr><td colspan="${cab.length}">${vp(t)}</td></tr>`],s);
-/* Valores de serie del juego que usa el dibujo del mapa */
-const leer=k=>{const[g,a]=k.split('.');return(g==='f'?FISICA:OBJETIVOS)[a][2]};
-
 const chispa=d=>{const a=Math.min(...d),b=Math.max(...d)-a||1,p=d.map((v,i)=>`${i?'L':'M'}${(i/(d.length-1)*100).toFixed(1)} ${(27-(v-a)/b*24).toFixed(1)}`).join('');return`<svg class="chispa" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="${p}L100 30L0 30Z" fill="rgba(52,136,255,.10)"/><path d="${p}" fill="none" stroke="#3488FF" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`};
 /* — Gráficas — */
 const LAZUL='#3488FF',LORO='#B8892F';

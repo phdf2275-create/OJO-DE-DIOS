@@ -3,12 +3,14 @@ import * as cripto from 'node:crypto';
 import { promisify } from 'node:util';
 import { azar, sha } from './base.mjs';
 
+/** Intervenir en el juego: saldos e inventario, sanciones, salas, balance, cortes y mantenimiento. */
+const JUEGO = ['economia', 'moderar', 'sala', 'ajustes', 'emergencia', 'infra'];
 /** Qué puede hacer cada rol. El servidor lo comprueba siempre; la web sólo oculta botones. */
 export const ROLES = {
-  super_admin: ['lectura', 'contenido', 'ota', 'fallos', 'aprobar', 'terminal', 'admins', 'secretos'],
+  super_admin: ['lectura', ...JUEGO, 'contenido', 'ota', 'fallos', 'aprobar', 'terminal', 'admins', 'secretos'],
   // Administrador normal: todo menos crear usuarios o claves MCP ('admins') y tocar los accesos de la VPS ('secretos').
-  admin: ['lectura', 'contenido', 'ota', 'fallos', 'aprobar', 'terminal'],
-  release_manager: ['lectura', 'contenido', 'ota', 'fallos', 'aprobar', 'terminal'],
+  admin: ['lectura', ...JUEGO, 'contenido', 'ota', 'fallos', 'aprobar', 'terminal'],
+  release_manager: ['lectura', 'emergencia', 'infra', 'contenido', 'ota', 'fallos', 'aprobar', 'terminal'],
   content_editor: ['lectura', 'contenido', 'terminal'],
   viewer: ['lectura'],
 };
@@ -21,6 +23,10 @@ export function claveBuena(t) {
   const v = typeof t === 'string' && t.isWellFormed() && !/\p{Cc}/u.test(t) ? t.normalize('NFC') : '', n = [...v].length;
   return n >= 15 && n <= 128 && v.trim() && !/^(.{1,8})\1+$/iu.test(v) ? v : null;
 }
+/** Quita los espacios y caracteres invisibles que se cuelan al copiar la contraseña de un mensaje. */
+export const sinBordes = t => typeof t === 'string' ? t.replace(/^[\s\u200B-\u200F\u2060\uFEFF]+|[\s\u200B-\u200F\u2060\uFEFF]+$/gu, '') : t;
+/** La clave tal como llega y, si trae espacios alrededor, también sin ellos. */
+async function probar(t, comprobar) { if (await comprobar(t)) return true; const l = sinBordes(t); return l !== t && comprobar(l); }
 async function derivar(tipo, texto, sal) { return tipo === 'argon2id' ? argon('argon2id', { ...AR, message: Buffer.from(texto), nonce: sal }) : scrypt(texto, sal, 32, SC); }
 export async function cifrarClave(t) {
   const sal = cripto.randomBytes(16), tipo = argon ? 'argon2id' : 'scrypt';
@@ -50,8 +56,9 @@ export function crearAdmins(ctl, { verificarDueno, error, cerrada = () => {} }) 
   return {
     async entrar(b) {
       const u = nombre(b.usuario), a = q('SELECT * FROM admins WHERE usuario=? AND activo=1').get(u);
-      const ok = u === DUENO ? await verificarDueno(b.clave) : await coincide(b.clave, a?.acceso);
-      if (!ok || !a) { auditar(a ? u : 'desconocido', 'acceso-fallido'); error(401, 'Contraseña incorrecta.'); }
+      const ok = await probar(b.clave, t => u === DUENO ? verificarDueno(t) : coincide(t, a?.acceso));
+      // El motivo sólo se ve en Auditoría, ya dentro del panel. Un usuario desconocido no se copia: podría ser una contraseña escrita en el campo equivocado.
+      if (!ok || !a) { const e = a ? null : q('SELECT usuario FROM admins WHERE usuario=?').get(u); auditar(a || e ? u : 'desconocido', 'acceso-fallido', '', { motivo: a ? 'La contraseña no coincide' : e ? 'El acceso está desactivado' : 'Ese usuario no existe' }); error(401, 'Contraseña incorrecta.'); }
       cerrarDe(u); q('UPDATE admins SET ultimo=? WHERE usuario=?').run(Date.now(), u); auditar(u, 'entrar');
       return emitir(u);
     },
@@ -70,21 +77,23 @@ export function crearAdmins(ctl, { verificarDueno, error, cerrada = () => {} }) 
     },
     viva: f => !!q("SELECT 1 FROM sesiones_admin WHERE familia=? AND caduca>?").get(f, Date.now()),
     salir(f, usuario) { cerrarFamilia(f); auditar(usuario, 'salir'); return { ok: true }; },
+    /** Comprueba que un usuario y su contraseña sirven, sin abrir sesión. */
+    async probar(b, yo) { const u = nombre(b.usuario), a = q('SELECT * FROM admins WHERE usuario=?').get(u); if (!a || u === DUENO) error(404, 'Ese usuario no existe.'); const bien = await probar(b.clave, t => coincide(t, a.acceso)); auditar(yo.usuario, 'admin-probar', u, { coincide: bien }); return { bien, activo: !!a.activo }; },
     lista: () => q('SELECT usuario,rol,activo,creado,creado_por,ultimo FROM admins ORDER BY creado').all().map(a => ({ ...a, dentro: !!q('SELECT 1 FROM sesiones_admin WHERE usuario=? AND caduca>?').get(a.usuario, Date.now()) })),
     async crear(b, yo) {
       const u = nombre(b.usuario);
       if (!/^[a-z0-9._-]{3,24}$/.test(u) || u === DUENO) error(400, 'El usuario debe tener de 3 a 24 letras, números, punto o guion.');
       if (!Object.hasOwn(ROLES, b.rol)) error(400, 'Rol desconocido.');
-      if (!claveBuena(b.clave)) error(400, 'La contraseña debe tener de 15 a 128 caracteres y no ser repetitiva.');
-      if (!q('INSERT OR IGNORE INTO admins (usuario,rol,acceso,activo,creado,creado_por) VALUES (?,?,?,1,?,?)').run(u, b.rol, await cifrarClave(claveBuena(b.clave)), Date.now(), yo.usuario).changes) error(409, 'Ese usuario ya existe.');
+      const clave = claveBuena(sinBordes(b.clave)); if (!clave) error(400, 'La contraseña debe tener de 15 a 128 caracteres y no ser repetitiva.');
+      if (!q('INSERT OR IGNORE INTO admins (usuario,rol,acceso,activo,creado,creado_por) VALUES (?,?,?,1,?,?)').run(u, b.rol, await cifrarClave(clave), Date.now(), yo.usuario).changes) error(409, 'Ese usuario ya existe.');
       auditar(yo.usuario, 'admin-crear', u, { rol: b.rol }); return { usuario: u };
     },
     async cambiar(b, yo) {
       const u = nombre(b.usuario), a = q('SELECT * FROM admins WHERE usuario=?').get(u); if (!a) error(404, 'Ese usuario no existe.');
       if (u === DUENO) error(400, 'El propietario se gestiona en la VPS con la acción CambiarClave.');
       if (b.rol !== undefined && !Object.hasOwn(ROLES, b.rol)) error(400, 'Rol desconocido.');
-      if (b.clave !== undefined && !claveBuena(b.clave)) error(400, 'La contraseña debe tener de 15 a 128 caracteres y no ser repetitiva.');
-      const h = b.clave !== undefined ? await cifrarClave(claveBuena(b.clave)) : a.acceso;
+      const clave = b.clave === undefined ? undefined : claveBuena(sinBordes(b.clave)); if (clave === null) error(400, 'La contraseña debe tener de 15 a 128 caracteres y no ser repetitiva.');
+      const h = clave ? await cifrarClave(clave) : a.acceso;
       tx(() => q('UPDATE admins SET rol=?,activo=?,acceso=? WHERE usuario=?').run(b.rol ?? a.rol, b.activo === undefined ? a.activo : b.activo ? 1 : 0, h, u));
       cerrarDe(u);   // cualquier cambio obliga a entrar otra vez
       auditar(yo.usuario, 'admin-cambiar', u, { rol: b.rol, activo: b.activo, clave_cambiada: b.clave !== undefined }); return { usuario: u };

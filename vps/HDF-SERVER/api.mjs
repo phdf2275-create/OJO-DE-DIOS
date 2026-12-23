@@ -40,6 +40,18 @@ export async function copiaDiaria(db, carpeta) {
   for (const f of viejas) fs.rmSync(path.join(carpeta, f));
 }
 
+/** Copias que se piden desde el panel: el juego y el propio panel, con fecha y hora. Se guardan las 20 últimas. */
+function copiasDe(db, carpeta) {
+  const lista = () => fs.existsSync(carpeta) ? fs.readdirSync(carpeta).filter(f => /^(juego|panel)-[\d-]+\.sqlite3$/.test(f)).map(f => { const s = fs.statSync(path.join(carpeta, f)); return { nombre: f, bytes: s.size, fecha: Math.trunc(s.mtimeMs), manual: /-\d{6}\.sqlite3$/.test(f) }; }).sort((a, b) => b.fecha - a.fecha) : [];
+  let ocupada = null;
+  return { lista, crear: panel => ocupada ??= (async () => {
+    fs.mkdirSync(carpeta, { recursive: true }); const t = new Date().toISOString(), marca = t.slice(0, 10) + '-' + t.slice(11, 19).replaceAll(':', '');
+    for (const [n, d] of [['panel', panel], ['juego', db]]) { const f = path.join(carpeta, `${n}-${marca}.sqlite3`); await backup(d, f + '.tmp'); fs.renameSync(f + '.tmp', f); const b = new DatabaseSync(f, { readOnly: true }); try { if (b.prepare('PRAGMA quick_check').get().quick_check !== 'ok') throw Error('Copia dañada'); } finally { b.close(); } }
+    for (const n of ['panel', 'juego']) for (const x of lista().filter(x => x.manual && x.nombre.startsWith(n)).slice(20)) fs.rmSync(path.join(carpeta, x.nombre));
+    return lista().find(x => x.nombre === `juego-${marca}.sqlite3`);
+  })().finally(() => { ocupada = null; }) };
+}
+
 /* ---------------- seguridad ---------------- */
 const scryptP = promisify(scrypt), COSTE = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 async function cifrar(secreto) {
@@ -89,7 +101,7 @@ function validar(doc, cuenta) {
 }
 
 /* ---------------- API ---------------- */
-export function crearApi(db, { origenes = '', cabeceraIp = '' } = {}) {
+export function crearApi(db, { origenes = '', cabeceraIp = '', carpetaCopias = path.join(AQUI, 'datos', 'copias') } = {}) {
   const permitidos = new Set([...ORIGENES, ...origenes.split(',').map(s => s.trim().replace(/\/+$/, '')).filter(s => s && s !== '*')]);
   const cache = new Map(), q = sql => cache.get(sql) ?? cache.set(sql, db.prepare(sql)).get(sql);
   const contador = new Map();
@@ -102,15 +114,17 @@ export function crearApi(db, { origenes = '', cabeceraIp = '' } = {}) {
 
   const leer = id => q('SELECT doc FROM guardados WHERE cuenta=?').get(id)?.doc ?? null;
   function entrar(c, code = null) {
+    ojo.permitir(c.id);
     const token = randomBytes(32).toString('hex'), doc = leer(c.id);
     q('DELETE FROM sesiones WHERE caduca<?').run(Date.now());
     q('INSERT INTO sesiones VALUES (?,?,?)').run(sha(token), c.id, Date.now() + SESION);
     return { ok: true, uid: c.id, name: c.nombre, pid: c.id_publico, code, token, doc: doc && JSON.parse(doc) };
   }
-  function sesion(req) {
+  function sesion(req, salir = false) {
     const t = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1];
     const s = t && q('SELECT s.token_hash, s.caduca, c.* FROM sesiones s JOIN cuentas c ON c.id=s.cuenta WHERE s.token_hash=? AND s.caduca>?').get(sha(t), Date.now());
     if (!s) throw new Fallo(401, 'La sesión ha caducado. Vuelve a entrar.');
+    if (!salir) ojo.permitir(s.id);   // una cuenta suspendida no guarda, no entra en salas ni recibe premios
     if (s.caduca - Date.now() < SESION / 2) q('UPDATE sesiones SET caduca=? WHERE token_hash=?').run(Date.now() + SESION, s.token_hash);
     return s;
   }
@@ -131,10 +145,12 @@ export function crearApi(db, { origenes = '', cabeceraIp = '' } = {}) {
   }
 
   /** Guarda el documento y anota versión, objetos, saldo y partidas. Todo o nada. */
-  function guardar(cuenta, doc, esperada) {
+  function guardar(cuenta, doc, esperada, origen = '') {
+    let viejo = null;
     const r = validar(doc, cuenta), ahora = Date.now(), json = JSON.stringify(doc);
     const resultado = transaccion(db, () => {
       const previo = q('SELECT rev, doc FROM guardados WHERE cuenta=?').get(cuenta.id);
+      viejo = previo && JSON.parse(previo.doc);
       if (!previo && esperada !== null) throw new Fallo(404, 'Cuenta sin datos guardados.');
       if (previo && (previo.rev !== esperada || doc.rev <= previo.rev)) throw new Fallo(409, JSON.parse(previo.doc));   // otro equipo guardó antes
       q(`INSERT INTO guardados (cuenta,rev,doc,puntos,victorias,kills,muertes,dano,partidas,rango,division,nivel,actualizado) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
@@ -147,7 +163,7 @@ export function crearApi(db, { origenes = '', cabeceraIp = '' } = {}) {
       q(`DELETE FROM versiones WHERE cuenta=?1 AND rev NOT IN (SELECT rev FROM versiones WHERE cuenta=?1 ORDER BY rev DESC LIMIT 30)
          AND rev NOT IN (SELECT max(rev) FROM versiones WHERE cuenta=?1 AND fecha>?2 GROUP BY fecha/${DIA})`).run(cuenta.id, ahora - 90 * DIA);
 
-      const p = doc.profile.data ?? {}, antes = previo ? JSON.parse(previo.doc).profile.data ?? {} : {};
+      const p = doc.profile.data ?? {}, antes = viejo?.profile.data ?? {};
       const objetos = [], lista = (tipo, v) => { if (Array.isArray(v)) for (const x of v) if (typeof x === 'string') objetos.push([tipo, x]); };
       for (const [tipo, v] of Object.entries(p.inventory ?? {})) lista(tipo, v);
       for (const [arma, v] of Object.entries(p.armory?.skins ?? {})) lista('skins', Array.isArray(v) ? v.map(s => `${arma}:${s}`) : null);
@@ -161,10 +177,18 @@ export function crearApi(db, { origenes = '', cabeceraIp = '' } = {}) {
       for (const m of doc.matches.data) if (Number.isSafeInteger(m?.ts)) q('INSERT OR IGNORE INTO partidas VALUES (?,?,?)').run(cuenta.id, m.ts, JSON.stringify(m));
       return { ok: true, rev: doc.rev };
     });
+    ojo.seguir(cuenta.id, viejo, doc, origen);
     ojo.cambio(cuenta.id,'guardado');
     return resultado;
   }
-  const ojo=crearOjo({q,Fallo,sesion,cuerpo,limitar,cabeceraIp,permitidos});
+  /** Vuelve a un guardado anterior como si fuera uno nuevo. La usan el propio jugador y el panel. */
+  function restaurar(id, rev) {
+    const v = Number.isSafeInteger(rev) && q('SELECT doc FROM versiones WHERE cuenta=? AND rev=?').get(id, rev); if (!v) return null;
+    const doc = JSON.parse(v.doc), actual = q('SELECT rev FROM guardados WHERE cuenta=?').get(id).rev, t = Date.now();
+    doc.rev = actual + 1; doc.updatedAt = t; for (const s of SECCIONES) doc[s].updatedAt = t;   // así gana a lo que haya en el equipo
+    return guardar(q('SELECT * FROM cuentas WHERE id=?').get(id), doc, actual, 'restaurar');
+  }
+  const ojo=crearOjo({q,Fallo,sesion,cuerpo,limitar,cabeceraIp,permitidos,restaurar,copias:copiasDe(db,carpetaCopias)});
 
   const publicas = {
     'GET /health': () => { q('SELECT 1').get(); return { ok: true }; },
@@ -191,7 +215,7 @@ export function crearApi(db, { origenes = '', cabeceraIp = '' } = {}) {
       });
       return entrar(c, code);
     },
-    'POST /v1/auth/logout': ({ req }) => { q('DELETE FROM sesiones WHERE token_hash=?').run(sesion(req).token_hash); return { ok: true }; },
+    'POST /v1/auth/logout': ({ req }) => { q('DELETE FROM sesiones WHERE token_hash=?').run(sesion(req, true).token_hash); return { ok: true }; },
     'GET /v1/leaderboard': ({ url }) => {
       const col = { points: 'puntos', wins: 'victorias', kills: 'kills', damage: 'dano' }[url.searchParams.get('by') ?? 'points'];
       if (!col) throw new Fallo(400, 'Clasificación desconocida');
@@ -206,18 +230,14 @@ export function crearApi(db, { origenes = '', cabeceraIp = '' } = {}) {
   const propias = {
     'GET ': ({ c }) => { const d = leer(c.id); if (!d) throw new Fallo(404, 'Cuenta sin datos guardados.'); return d; },
     'PUT ': ({ c, b, req }) => {
+      if (ojo.corte('lectura')) throw new Fallo(503, { ok: false, reason: 'El guardado en la nube está en pausa. Tu progreso sigue en este equipo.', retryAfter: 60 });
       const h = req.headers['if-match'], rev = h === undefined ? null : Number(h.replaceAll('"', ''));
       if (rev !== null && !Number.isSafeInteger(rev)) throw new Fallo(400, 'If-Match no válido');
       return guardar(c, b, rev);
     },
     'GET versiones': ({ c }) => q('SELECT rev, fecha FROM versiones WHERE cuenta=? ORDER BY rev DESC').all(c.id),
     'POST restaurar': ({ c, b }) => {
-      const v = Number.isSafeInteger(b.rev) && q('SELECT doc FROM versiones WHERE cuenta=? AND rev=?').get(c.id, b.rev);
-      if (!v) throw new Fallo(404, 'Esa versión no existe.');
-      const doc = JSON.parse(v.doc), rev = q('SELECT rev FROM guardados WHERE cuenta=?').get(c.id).rev;
-      doc.rev = rev + 1; doc.updatedAt = Date.now();
-      for (const s of SECCIONES) doc[s].updatedAt = Date.now();   // así gana a lo que haya en el equipo
-      return guardar(c, doc, rev);
+      const r = restaurar(c.id, b.rev); if (!r) throw new Fallo(404, 'Esa versión no existe.'); return r;
     },
     'GET partidas': ({ c }) => q('SELECT datos FROM partidas WHERE cuenta=? ORDER BY fecha DESC').all(c.id).map(x => JSON.parse(x.datos)),
     'GET movimientos': ({ c }) => q('SELECT moneda, cambio, saldo, fecha FROM movimientos WHERE cuenta=? ORDER BY id DESC').all(c.id),
@@ -264,7 +284,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const db = abrirBase(path.join(datos, 'juego.sqlite3'));
   const copiar = () => copiaDiaria(db, path.join(datos, 'copias')).catch(x => console.error('[copia]', x));
   await copiar(); setInterval(copiar, 3600000).unref();
-  const api = crearApi(db, { origenes: e.ORIGENES, cabeceraIp: e.CABECERA_IP?.toLowerCase() });
+  const api = crearApi(db, { origenes: e.ORIGENES, cabeceraIp: e.CABECERA_IP?.toLowerCase(), carpetaCopias: path.join(datos, 'copias') });
   api.listen(puerto, anfitrion, () => console.log(`API de cuentas en http://${anfitrion}:${puerto}  ·  base de datos: ${path.join(datos, 'juego.sqlite3')}`));
   const parar = () => { api.close(() => { db.close(); process.exit(0); }); api.closeAllConnections(); };
   process.on('SIGINT', parar); process.on('SIGTERM', parar);

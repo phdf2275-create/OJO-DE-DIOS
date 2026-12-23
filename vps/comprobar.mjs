@@ -127,6 +127,8 @@ async function probar() {
   } finally {db.close();}
   const nuevo=lanzar('panel',process.execPath,[path.join(root,'gestion','ensayo-control.mjs')],{},true);
   if(await nuevo.fin!==0)throw new Error('Falló el ensayo del panel y las actualizaciones.');
+  const partida=lanzar('juego',process.execPath,[path.join(root,'gestion','ensayo-juego.mjs')],{},true);
+  if(await partida.fin!==0)throw new Error('Falló el ensayo del juego visto desde el panel.');
 }
 process.once('SIGINT',()=>{apagar().finally(()=>process.exit(130));});
 try {

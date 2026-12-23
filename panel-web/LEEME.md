@@ -25,9 +25,10 @@ Para comprobarlo desde tu PC: `node .\verificar-panel.mjs --acceso`, del paquete
 Con Node 22 o posterior, en `panel-web`:
 
     npm ci
-    npm run catalogo   (solo si cambian las armas, emotes o precios del juego)
+    npm run catalogo   (solo si cambian las armas, emotes, precios o mapas del juego)
     npm run build
 
 El resultado queda en `panel-web/ojo-web`. El código del panel está en `frontend/assets/static/ojo` y la página en `frontend/ui/screens/ojo/view/ojo.html`.
 `Panel/` contiene el conector original de solo consulta. `control/` añade usuarios con roles, versiones, contenido, terminal y equipo;
 se copia tal cual a `ojo-web/assets/control` al compilar y usa las piezas que `app.js` expone en `globalThis.Ojo`.
+`frontend/assets/static/ojo/js/vivo.js` reúne lo que las vistas leen y cambian en la configuración en vivo del juego.

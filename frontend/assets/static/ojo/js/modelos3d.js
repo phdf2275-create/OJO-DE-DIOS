@@ -81,7 +81,7 @@ function modulo3D(x){const G=new THREE.Group(),z=(g,mm,a=0,b=0,c=0,rz=0)=>{const
 /* ─── Operador ─── */
 const TONOS={'Eclipse Fantasma':['#D09B3C','#1b1528','#C79BFF'],Duna:['#a5834f','#6e5430','#F2C879'],Escarcha:['#c9dcea','#6f9cc0','#8FE3FF'],Magma:['#2a1713','#7a2413','#FF6A2A'],Neón:['#141a30','#25305c','#19E3FF'],Obsidian:['#15171c','#2b2f38','#A3C8FF'],Centurión:['#9a3029','#3a2014','#FFD98A'],Coral:['#c4604f','#7c2f3a','#FFB2A0'],Selva:['#3c5236','#25351f','#A6E07A'],Cromo:['#a8b0bd','#5e6673','#FFFFFF'],Volcán:['#33201c','#8a3318','#FF8A3A'],Aurora:['#2c4a5e','#3f8a7a','#7DF0C8'],Cristal:['#7fa6bd','#3f6f8c','#BFF3FF'],Reactor:['#2c3230','#4d5a2c','#C8FF4D'],Marea:['#22496b','#173049','#5CC8FF']};
 const PALOP=[['#39424f','#D6AD55','#FFD98A'],['#2f4660','#1c2a3c','#6DB4FF'],['#4d3b33','#2b211d','#FFB37A'],['#3e4a3a','#262e24','#C3E88D'],['#4b3e5c','#2a2336','#C9A6FF'],['#5a4a2e','#332a1a','#FFD070'],['#54303a','#2e1a20','#FF9AA8'],['#3a5054','#212e31','#8FE8E0']];
-let tonoDe=k=>TONOS[k]||PALOP[hsem(k)%PALOP.length];
+let tonoDe=k=>item(k)?.col||TONOS[k]||PALOP[hsem(k)%PALOP.length];
 function operador3D(col,o={}){const[a,b,c]=col,G=new THREE.Group(),mt=(k,cl,m,r,e,i)=>{const q=k+cl;return _mat[q]||(_mat[q]=new THREE.MeshStandardMaterial({color:L3(cl),metalness:m,roughness:r,...(e?{emissive:L3(e),emissiveIntensity:i}:{})}))},tela=mt('tel',b,.05,.82),arm=mt('arm',a,.5,.4),neg=mt('neg','#14171d',.15,.6),mtl=mt('mtl','#8d96a5',.9,.3),vis=mt('vis'+c,c,.3,.12,c,o.brillo??.85);
  const J=(p,x,y,z=0)=>{const g=new THREE.Group();g.position.set(x,y,z);p.add(g);return g},z=(p,g,m,x=0,y=0,zz=0)=>{const q=new THREE.Mesh(g,m);q.position.set(x,y,zz);p.add(q);return q};
  const cad=G.cad=J(G,0,.96),tor=G.tor=J(cad,0,.02),cab=G.cab=J(tor,0,.6);

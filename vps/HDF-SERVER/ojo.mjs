@@ -45,7 +45,7 @@ export async function verificar(clave,cfg) {
   finally {calculado.fill(0);}
 }
 
-export function crearOjo({q,Fallo,sesion,cuerpo,limitar,cabeceraIp,permitidos}) {
+export function crearOjo({q,Fallo,sesion,cuerpo,limitar,cabeceraIp,permitidos,restaurar,copias}) {
   const cfg=process.env.OJO_CONFIG ? JSON.parse(fs.readFileSync(process.env.OJO_CONFIG,'utf8').replace(/^\uFEFF/,'')) : null;
   if(process.env.OJO_CONFIG&&!esAcceso(cfg))throw Error('Revisa la configuración de la contraseña de Ojo de Dios.');
   const origin=cfg?.ensayo===true && /^http:\/\/127\.0\.0\.1:\d+$/.test(cfg.local) ? cfg.local : ORIGEN;
@@ -61,7 +61,7 @@ export function crearOjo({q,Fallo,sesion,cuerpo,limitar,cabeceraIp,permitidos}) 
       }
     }
   }
-  let verificaciones=0, ultimaSeñal=0, lista=[];
+  let verificaciones=0, ultimaSeñal=0, lista=[], anuncios=[];
   const error=(status,reason)=>{throw new Fallo(status,reason);};
   const esValida=c=>c&&!ignorar.has(c.uid)&&!ignorar.has(c.pid)&&!c.prueba;
   const ver=hash=>q(`SELECT c.id AS uid,c.id_publico AS pid,c.nombre AS nombre,
@@ -76,7 +76,7 @@ export function crearOjo({q,Fallo,sesion,cuerpo,limitar,cabeceraIp,permitidos}) 
   const total=()=>q('SELECT COUNT(*) AS n FROM cuentas c WHERE '+filtro).get(ids).n;
   const sano=()=>Date.now()-ultimaSeñal<10000;
   function presentes() {
-    if(!sano())return {relay:false,enLinea:null,salas:null,jugadores:[]};
+    if(!sano())return {relay:false,enLinea:null,salas:null,jugadores:[],fichas:[]};
     const usuarios=new Map(),salas=new Set();
     for(const item of lista){
       const c=ver(item.ref);
@@ -90,7 +90,14 @@ export function crearOjo({q,Fallo,sesion,cuerpo,limitar,cabeceraIp,permitidos}) 
       if(!jugador.salas.includes(item.sala))jugador.salas.push(item.sala);
       salas.add(item.sala);
     }
-    return {relay:true,enLinea:usuarios.size,salas:salas.size,jugadores:[...usuarios.values()]};
+    const jugadores=[...usuarios.values()];
+    // La ficha la anuncia el anfitrión: sólo vale si una cuenta verificada de esa sala aparece como su anfitrión.
+    const fichas=[];
+    for(const f of anuncios){
+      const anfitrion=jugadores.find(j=>j.pid===f.players?.[0]?.pid&&j.salas.includes(f.sala));
+      if(anfitrion&&!fichas.some(x=>x.sala===f.sala))fichas.push({...f,anfitrion:anfitrion.uid});
+    }
+    return {relay:true,enLinea:usuarios.size,salas:salas.size,jugadores,fichas};
   }
   function estado(){return {cuentas:total(),...presentes()};}
   function consulta(b) {
@@ -122,6 +129,7 @@ export function crearOjo({q,Fallo,sesion,cuerpo,limitar,cabeceraIp,permitidos}) 
     datos:process.env.DATOS||path.join(path.dirname(fileURLToPath(import.meta.url)),'datos'),
     reservado:path.dirname(process.env.OJO_CONFIG),Fallo,limitar,cuerpo,permitidos,
     verificarDueno:clave=>verificar(clave,cfg),avisarPanel:(tipo,datos)=>notificar(tipo,datos),
+    puente:{q,sesion,filtro,ids,presentes,guardar:restaurar,copias,red:m=>{if(!process.connected||!sano())return false;puente({ojo:'orden',...m});return true;}},
     cerrada:familia=>{for(const x of streams)if(x.familia===familia){enviar(x.res,{tipo:'sesion-finalizada'});x.res.end();streams.delete(x);}}
   });
   const valida=x=>control.admins.viva(x.familia);
@@ -146,7 +154,7 @@ export function crearOjo({q,Fallo,sesion,cuerpo,limitar,cabeceraIp,permitidos}) 
     if(m.ojo==='solicitud'){
       const k=sha(m.ticket),t=tickets.get(k);tickets.delete(k);
       const autorizado=t&&t.fin>Date.now()&&ver(t.hash)?.uid===t.uid;
-      puente({ojo:'respuesta',id:m.id,uid:autorizado?t.uid:null,ref:autorizado?t.hash:null});
+      puente({ojo:'respuesta',id:m.id,uid:autorizado?t.uid:null,ref:autorizado?t.hash:null,pid:autorizado?ver(t.hash).pid:null});
     }
     if(m.ojo==='presencia'&&Array.isArray(m.lista)){
       const nueva=[];
@@ -156,8 +164,9 @@ export function crearOjo({q,Fallo,sesion,cuerpo,limitar,cabeceraIp,permitidos}) 
         if(c?.uid!==item.uid){puente({ojo:'expulsar',id:item.id});continue;}
         if(esValida(c))nueva.push(item);
       }
-      const cambio=!sano()||JSON.stringify(nueva)!==JSON.stringify(lista);
-      ultimaSeñal=Date.now();lista=nueva;
+      const fichas=Array.isArray(m.fichas)?m.fichas.slice(0,512):[];
+      const cambio=!sano()||JSON.stringify(nueva)!==JSON.stringify(lista)||JSON.stringify(fichas)!==JSON.stringify(anuncios);
+      ultimaSeñal=Date.now();lista=nueva;anuncios=fichas;
       if(cambio&&streams.size)notificar('salas',presentes());
     }
   }
@@ -166,7 +175,7 @@ export function crearOjo({q,Fallo,sesion,cuerpo,limitar,cabeceraIp,permitidos}) 
   });
   setInterval(()=>{
     for(const [key,t] of tickets)if(t.fin<Date.now())tickets.delete(key);
-    if(ultimaSeñal&&!sano()){lista=[];ultimaSeñal=0;notificar('salas',presentes());}
+    if(ultimaSeñal&&!sano()){lista=[];anuncios=[];ultimaSeñal=0;notificar('salas',presentes());}
     for(const x of streams){
       if(!valida(x)){enviar(x.res,{tipo:'sesion-finalizada'});x.res.end();streams.delete(x);}
       else if(x.res.writableLength<1024)x.res.write(': pulso\n\n');
@@ -260,5 +269,7 @@ export function crearOjo({q,Fallo,sesion,cuerpo,limitar,cabeceraIp,permitidos}) 
       return json(503,{ok:false,reason:'No se pueden consultar los datos ahora.'});
     }
   }
-  return {atender,cambio(...args){try{cambio(...args);}catch{console.error('No se pudo avisar al panel.');}}};
+  return {atender,permitir:c=>control?.juego.permitir(c),corte:k=>control?.juego.corte(k)===true,
+    seguir(...args){try{control?.juego.seguir(...args);}catch(e){console.error('[seguir]',e.message);}},
+    cambio(...args){try{cambio(...args);}catch{console.error('No se pudo avisar al panel.');}}};
 }

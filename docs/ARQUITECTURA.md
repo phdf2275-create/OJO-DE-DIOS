@@ -28,6 +28,8 @@ La base del juego (`hdf.sqlite3`) no cambia. Todo lo nuevo vive en `datos/ojo`, 
 
 `admins`, `sesiones_admin`, `auditoria`, `secretos` (AES-256-GCM), `claves_mcp` (sólo su huella), `releases`, `contenido`, `fallos`, `fallos_vistos`, `activos`, `arreglos`, `aprobaciones`, `terminal`, `ajustes`. La definición exacta está en `HDF-SERVER/control/base.mjs`.
 
+La parte del juego añade `vivo`, `vivo_historial`, `jugadores`, `sanciones`, `envios`, `libro`, `reportes`, `solicitudes`, `codigos`, `codigos_usos`, `actividad`, `dias`, `armas`, `pulsos` y `senales` (`HDF-SERVER/control/juego.mjs`).
+
 ## Rutas del juego
 
 | Ruta | Respuesta |
@@ -37,6 +39,11 @@ La base del juego (`hdf.sqlite3`) no cambia. Todo lo nuevo vive en `datos/ojo`, 
 | `GET /v1/contenido` | `{version, modos, eventos}` con ETag |
 | `GET /v1/contenido/imagen/{sha256}` | WebP; la dirección cambia con la imagen |
 | `GET /v1/vivo` | SSE: `inicio`, `ota`, `contenido` |
+| `GET /v1/live` | `{rev, now, cfg}`: artículos activados, precios, balance, eventos, avisos y cierres |
+| `POST /v1/live/me` | Señal de vida de la cuenta; devuelve envíos pendientes y sanciones |
+| `POST /v1/live/match` | Resumen de la partida en curso; devuelve las órdenes del Observatorio |
+| `POST /v1/codes` | Canjea un código |
+| `POST /v1/report` | Reporta a un jugador |
 | `POST /v1/fallos` | `{version, equipo, fallos:[{tipo, mensaje, pila, lugar, veces}]}` |
 
 `equipo` es un número aleatorio por instalación, sin relación con la cuenta.
@@ -65,6 +72,14 @@ El juego sólo acepta un `seq` mayor que el último que aplicó. Una restauraci�
 3. Rust comprueba la firma, calcula qué trozos ya tiene y sólo se bajan los demás. Cada trozo y el archivo final se verifican con SHA-256.
 4. El .exe instalado pasa a `*.anterior.exe`, el nuevo ocupa su sitio y el anterior vigila.
 5. Si la versión nueva llega al login se da por buena. Si se cierra antes o tarda más de 2 minutos, vuelve la anterior y el fallo se comunica al panel.
+
+## Qué hace el juego con la configuración en vivo
+
+- El panel guarda un documento con número de revisión. El juego lo lee al arrancar y cada minuto, y lo aplica sobre su propio catálogo.
+- Un artículo desactivado deja de verse y de poder equiparse en tienda, inventario, taller, expresiones y partida; el jugador lo conserva y lo recupera al activarlo. Lo que se lleva de serie no se puede desactivar.
+- Los saldos y artículos que se dan o se retiran viajan como envíos. El juego de cada jugador los aplica una sola vez y quedan entregados cuando su guardado lo confirma.
+- Todo esto lo hace cumplir el programa del juego, así que sólo afecta a quien tenga una versión con la conexión. No hay pasarela de pago: el panel gestiona paquetes y precios, pero no cobra.
+- El catálogo del panel (`panel-web/catalogo.json`) y los planos (`panel-web/planos.json`) salen del código del juego: `node panel-web/generar-catalogo.mjs <carpeta frontend del juego>`.
 
 ## Vida de un fallo
 

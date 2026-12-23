@@ -18,18 +18,26 @@ let cola; const redibujar = () => { clearTimeout(cola); if (document.getElementB
 const memoria = new Map();
 /** Devuelve lo último que se sabe y, si hace falta, lo pide y redibuja al llegar. */
 export function traer(op, datos = {}) {
-  const k = op + JSON.stringify(datos); let x = memoria.get(k); if (!x) memoria.set(k, x = { op, viejo: true });
+  const k = op + JSON.stringify(datos); let x = memoria.get(k); if (!x) memoria.set(k, x = { op, datos, viejo: true }); x.uso = performance.now();
   if (x.viejo && !x.pidiendo) { x.pidiendo = true; x.viejo = false; pedir(op, datos).then(v => { x.v = v; x.mal = null; }, e => { x.mal = e.message; }).finally(() => { x.pidiendo = false; if (memoria.get(k) === x) redibujar(); }); }
   return x;
 }
 export function invalidar(...ops) { for (const x of memoria.values()) if (ops.includes(x.op)) x.viejo = true; redibujar(); }
+/** Vuelve a leer lo que está a la vista sin avisar; solo repinta si llegó algo distinto. */
+export function repasar(...ops) {
+  for (const op of ops) {
+    let x = null; for (const y of memoria.values()) if (y.op === op && !(x?.uso > y.uso)) x = y;
+    if (!x || x.pidiendo) continue; x.pidiendo = true; const firma = v => v == null ? '' : (O.firma[op] ?? JSON.stringify)(v);
+    pedir(op, x.datos).then(v => { const cambia = x.mal || firma(v) !== firma(x.v); x.v = v; x.mal = null; if (cambia && [...memoria.values()].includes(x)) redibujar(); }, () => {}).finally(() => { x.pidiendo = false; if (x.viejo) redibujar(); });
+  }
+}
 export const espera = x => x.mal ? `<div class="vacio">${K(x.mal)}<br><br>${boton('Reintentar', 'ctlRe', { id: x.op, c: 'mini' })}</div>` : vacio('Cargando…');
 O.$t.ctlRe = op => invalidar(op);
 addEventListener('ojo:dentro', () => memoria.clear());
 
 /** Ejecuta una acción, avisa del resultado y refresca lo que cambió. */
 export async function hacer(op, datos, { bien, refrescar = [], plazo } = {}) {
-  try { const r = await pedir(op, datos, { plazo: plazo ?? 30000 }); if (bien) aviso(typeof bien === 'function' ? bien(r) : bien); invalidar(...refrescar); return r; }
+  try { const r = await pedir(op, datos, { plazo: plazo ?? 30000 }); if (bien) aviso(typeof bien === 'function' ? bien(r) : bien); invalidar(...refrescar); return r ?? true; }
   catch (e) { aviso(e.name === 'TimeoutError' ? 'El servidor tardó demasiado. Comprueba si el cambio se aplicó antes de repetirlo.' : e.message, 'mal'); return null; }
 }
 /** Confirmación para todo lo que llega a los jugadores. */
@@ -52,4 +60,6 @@ export async function subirImagen(archivo, uso) {
   }
   const r = await pedir('imagen', { uso, variantes }, { plazo: 90000 }); return { ...r, recortada: Math.abs(b.width / b.height - 16 / 9) > .02 };
 }
-export function registrar(id, vista, grupo, despues) { O.Ze[id] = vista; const g = O.eg.find(x => x[0] === grupo)[1]; if (!g.includes(id)) { const i = despues ? g.indexOf(despues) + 1 : 0; g.splice(i, 0, id); } delete O.G0[id]; }
+export function registrar(id, vista, grupo, despues) { O.Ze[id] = vista; const g = O.eg.find(x => x[0] === grupo)[1]; if (!g.includes(id)) { const i = despues ? g.indexOf(despues) + 1 : 0; g.splice(i, 0, id); } }
+// Las secciones de siempre leen y escriben con las mismas funciones.
+Object.assign(O, { traer, hacer, invalidar, repasar, puede, formulario, espera, pedir });

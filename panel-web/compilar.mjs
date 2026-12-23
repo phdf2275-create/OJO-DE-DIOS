@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 const AQUI = dirname(fileURLToPath(import.meta.url)), JS = join(AQUI, '../frontend/assets/static/ojo/js'), SAL = join(AQUI, 'ojo-web');
 const { version } = JSON.parse(readFileSync(join(AQUI, 'package.json')));
 /* Todo el panel forma un único módulo: ni la sesión ni los datos quedan a la vista de otros scripts. */
-const ORDEN = ['datos', 'escenario', 'nucleo', 'tierra', 'modelos3d', 'escena3d', 'mapa', 'conexion', 'pendientes', 'vistas-operaciones', 'vistas-contenido', 'vistas-sistema', 'vistas-servidor', 'app'];
-const entrada = `import * as THREE from 'three';\nimport { conectarPanel } from './Panel/conectar.mjs';\nimport { URL_OJO } from './Panel/ojo.mjs';\nimport CATALOGO from './catalogo.json';\nconst VERSION=${JSON.stringify(version)};\n` + ORDEN.map(f => readFileSync(join(JS, f + '.js'), 'utf8')).join('\n');
+const ORDEN = ['datos', 'escenario', 'nucleo', 'tierra', 'modelos3d', 'escena3d', 'mapa', 'conexion', 'vivo', 'vistas-operaciones', 'vistas-contenido', 'vistas-sistema', 'vistas-servidor', 'app'];
+const entrada = `import * as THREE from 'three';\nimport { conectarPanel } from './Panel/conectar.mjs';\nimport { URL_OJO } from './Panel/ojo.mjs';\nimport CATALOGO from './catalogo.json';\nimport PLANOS from './planos.json';\nconst VERSION=${JSON.stringify(version)};\n` + ORDEN.map(f => readFileSync(join(JS, f + '.js'), 'utf8')).join('\n');
 rmSync(SAL, { recursive: true, force: true }); mkdirSync(join(SAL, 'assets'), { recursive: true });
 const comun = { bundle: true, minify: true, metafile: true, outdir: join(SAL, 'assets'), entryNames: '[name]-[hash]', assetNames: '[name]-[hash]', legalComments: 'none', logLevel: 'warning', logOverride: { 'import-is-undefined': 'silent' } };
 const a = await build({ ...comun, stdin: { contents: entrada, resolveDir: AQUI, sourcefile: 'ojo.js', loader: 'js' }, entryNames: 'ojo-[hash]', format: 'esm', target: 'es2022' });
