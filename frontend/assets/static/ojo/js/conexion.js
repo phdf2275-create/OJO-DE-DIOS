@@ -106,13 +106,13 @@ function puerta(msg=''){let p=$('#puerta');if(!p){p=document.createElement('div'
  f.onsubmit=async e=>{e.preventDefault();e.stopPropagation();const b=$('#pEntrar'),m=$('#pMal');if(b.disabled)return;const clave=c.value;if(!clave)return;c.value='';ver(false);b.disabled=true;b.textContent='Entrando…';m.textContent='';const g=++gen;
   try{const de=fn=>x=>{if(g===gen)fn(x)};const s=await conectarPanel({url:URL_OJO,clave,alEstado:de(alEstado),alDirecto:de(alDirecto),alCambiarCuenta:de(alCambiarCuenta),alConexion:de(alConexion)});
    if(g!==gen){s.cerrar().catch(()=>{});return}abrir(s)}
-  catch(x){if(g!==gen)return;b.disabled=false;b.textContent='Iniciar sesión';m.textContent=x.status===401?'Contraseña incorrecta.':x.status===429?'Demasiados intentos. Espera un minuto y vuelve a probar.':x.status>=500?'El servidor no está disponible en este momento.':x.name==='TimeoutError'?'El servidor tardó demasiado en responder.':/Caddy/.test(x.message)?'La dirección responde, pero no como la API del panel. Revisa Caddy.':'No se pudo conectar con el panel.';c.focus();sondear()}}}
+  catch(x){if(g!==gen)return;b.disabled=false;b.textContent='Iniciar sesión';m.textContent=x.status===401?'Usuario o contraseña incorrectos.':x.status===429?'Demasiados intentos. Espera un minuto y vuelve a probar.':x.status>=500?'El servidor no está disponible en este momento.':x.name==='TimeoutError'?'El servidor tardó demasiado en responder.':/Caddy/.test(x.message)?'La dirección responde, pero no como la API del panel. Revisa Caddy.':'No se pudo conectar con el panel.';c.focus();sondear()}}}
 function abrir(s){clearTimeout(_sonda);sesion=s;const a=Date.now(),q=aMs(s.caduca),r=q?q-a:0;/* si los relojes no coinciden manda la duración conocida */E.ses={ini:a,fin:a+(r>0&&r<=DURA+6e4?r:DURA)};
  E.act.push({t:a,tipo:'sesion',txt:'Iniciaste sesión en el panel',d:'Las demás sesiones quedan cerradas'});$('#puerta')?.remove();$('#app').inert=false;refrescar();leerCuentas();leerResumen()}
 /* Borra de la memoria y de la pantalla todo lo que vino del servidor. */
 function limpiar(){clearTimeout(_rc);clearTimeout(_rf);clearTimeout(_pt);clearTimeout(_pl);clearTimeout(_db);_rc=_rf=_pt=_pl=null;nCta++;nFi++;E=crearEstado();Object.assign(CON,{api:'nd',datos:'nd',corte:0});Object.assign(U,{jug:null,jf:'',jo:'todos',jr:'',jn:'',js:'',ps:null,gq:'',gc:'',jt:'eco'});_foco=_al=null;cerrar();cerrarCajon();pista();olvidar3D();for(const s of['#cajon','#avisos','#pista','#lado','#barra','#franja','#vista'])$(s).innerHTML='';document.title='El Ojo de Dios'}
 function terminar(msg=''){gen++;const s=sesion;sesion=null;limpiar();puerta(msg);return s}
-CON.salir=async(msg='Sesión cerrada.')=>{const s=terminar(msg);try{await s?.cerrar()}catch{}};
+CON.salir=async(msg='Sesión cerrada. Ya puedes entrar con otra cuenta.')=>{const s=terminar(msg);try{await s?.cerrar()}catch{}};
 
 /* ───── Reloj ───── */
 const dura=ms=>{const s=Math.max(0,ms/1000|0),H=s/3600|0;return(H?H+' h ':'')+dos(s%3600/60|0)+' min '+dos(s%60)+' s'};

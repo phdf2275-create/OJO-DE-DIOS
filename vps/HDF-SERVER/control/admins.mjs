@@ -6,6 +6,8 @@ import { azar, sha } from './base.mjs';
 /** Qué puede hacer cada rol. El servidor lo comprueba siempre; la web sólo oculta botones. */
 export const ROLES = {
   super_admin: ['lectura', 'contenido', 'ota', 'fallos', 'aprobar', 'terminal', 'admins', 'secretos'],
+  // Administrador normal: todo menos crear usuarios o claves MCP ('admins') y tocar los accesos de la VPS ('secretos').
+  admin: ['lectura', 'contenido', 'ota', 'fallos', 'aprobar', 'terminal'],
   release_manager: ['lectura', 'contenido', 'ota', 'fallos', 'aprobar', 'terminal'],
   content_editor: ['lectura', 'contenido', 'terminal'],
   viewer: ['lectura'],

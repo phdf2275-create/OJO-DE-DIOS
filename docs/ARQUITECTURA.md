@@ -14,6 +14,7 @@ La base del juego (`hdf.sqlite3`) no cambia. Todo lo nuevo vive en `datos/ojo`, 
 | Rol | Puede |
 | --- | --- |
 | `super_admin` | Todo, incluidos administradores, claves MCP y bóveda |
+| `admin` | Todo menos crear usuarios o claves MCP y tocar los accesos de la VPS |
 | `release_manager` | Versiones, contenido, fallos, terminal y aprobaciones |
 | `content_editor` | Modos, eventos, imágenes y terminal |
 | `viewer` | Consultar |

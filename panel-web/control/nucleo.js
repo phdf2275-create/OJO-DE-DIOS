@@ -5,7 +5,7 @@ export const O = globalThis.Ojo;   // piezas del panel original (botones, tablas
 export const { K, Ke: panel, dt: boton, lt: chip, Un: tabla, Xr: lista, er: campo, Ye: icono, ko: aviso, a0: ventana, Yr: cerrarVentana } = O;
 export const yo = () => globalThis.OjoYo ?? { usuario: '', rol: '', permisos: [] };
 export const puede = p => yo().permisos.includes(p);
-export const NOMBRE_ROL = { super_admin: 'Superadministrador', release_manager: 'Gestor de versiones', content_editor: 'Editor de contenido', viewer: 'Solo consulta' };
+export const NOMBRE_ROL = { super_admin: 'Superadministrador', admin: 'Administrador', release_manager: 'Gestor de versiones', content_editor: 'Editor de contenido', viewer: 'Solo consulta' };
 export const fecha = t => t ? new Date(t).toLocaleString('es-ES', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
 export const mb = n => n == null ? '—' : n >= 1048576 ? (n / 1048576).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' MB' : Math.ceil(n / 1024) + ' KB';
 export const imagenDe = sha => `${API}/v1/contenido/imagen/${sha}`;
