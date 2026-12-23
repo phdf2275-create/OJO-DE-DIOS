@@ -1,6 +1,6 @@
 /* Conexión con el servidor real. Usa Panel/conectar.mjs sin modificar: una sola dirección, una contraseña y eventos autenticados.
    El token vive dentro del conector, en memoria. Este archivo no guarda nada en el navegador. */
-const DURA=30*6e4; // la sesión administrativa dura 30 minutos
+const DURA=12*36e5; // tope de la sesión administrativa: 12 horas
 const E4={ok:['Conectado','','verde','Conectado'],re:['Reconectando','am','oro','Reconectando'],off:['Desconectado','r','rojo','Desconectado'],nd:['Información no disponible','g','','Sin datos']};
 const chE=e=>chip(`<i class="pto ${E4[e][1]}" style="margin:0"></i>${E4[e][0]}`,E4[e][2]);
 const CON={api:'nd',datos:'nd',corte:0};
@@ -117,7 +117,7 @@ CON.salir=async(msg='Sesión cerrada. Ya puedes entrar con otra cuenta.')=>{cons
 /* ───── Reloj ───── */
 const dura=ms=>{const s=Math.max(0,ms/1000|0),H=s/3600|0;return(H?H+' h ':'')+dos(s%3600/60|0)+' min '+dos(s%60)+' s'};
 let _tic=0;
-setInterval(()=>{if(!sesion)return;_tic++;const q=E.ses.fin-Date.now();if(q<=0)return CON.salir('La sesión se cerró por inactividad. Vuelve a entrar.');if(q<=12e4&&!E.ses.av){E.ses.av=1;aviso('La sesión caduca en menos de 2 minutos.','oro')}
+setInterval(()=>{if(!sesion)return;_tic++;const q=E.ses.fin-Date.now();if(q<=0)return CON.salir('La sesión llegó a su máximo de 12 horas. Vuelve a entrar.');if(q<=12e4&&!E.ses.av){E.ses.av=1;aviso('La sesión caduca en menos de 2 minutos.','oro')}
  if(CON.corte&&CON.api==='re'&&Date.now()-CON.corte>20000){CON.api='off';pintar()}
  if(_tic%10===0)muestra();if(_tic%60===0)repasoSalas();if(_tic%15===0&&CON.datos==='off'&&CON.api==='ok')leerCuentas();
  $$('[data-desde]').forEach(e=>e.textContent=dura(Date.now()-e.dataset.desde));$$('[data-queda]').forEach(e=>e.textContent=reloj(q/1000));VISTAS[ruta()]?.seg?.(_tic)},1000);

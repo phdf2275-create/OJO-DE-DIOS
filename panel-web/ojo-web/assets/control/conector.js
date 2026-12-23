@@ -1,9 +1,8 @@
 // Conexión del panel. Sustituye al conector de sólo consulta y mantiene su misma forma.
-// La sesión vive en memoria: el acceso dura 15 minutos y se renueva solo mientras haya actividad.
+// La sesión vive en memoria: el acceso dura 15 minutos y se renueva solo mientras la página siga abierta, hasta el tope del servidor (12 horas).
 const DIRECCION = 'https://ojo-de-dios-hdf.zap.cloud';
 export const API = 'https://apidatabase.zap.cloud';
-const INACTIVIDAD = 30 * 60e3;
-let s = null;   // { token, renovar, caduca, tope, actividad, parar, avisar }
+let s = null;   // { token, renovar, caduca, tope, parar, avisar }
 
 const fallo = (m, status) => Object.assign(Error(m), { status });
 async function enviar(b, { señal, plazo = 15000, crudo } = {}) {
@@ -20,7 +19,7 @@ function renovar() {
   return renovando ??= (async () => { const yo = s; try { const v = await enviar({ op: 'renovar', renovar: yo.renovar }); if (s === yo) { Object.assign(s, { token: v.token, renovar: v.renovar, caduca: v.caduca }); programar(); } }
     catch (e) { if (e.status === 401 && s === yo) terminar(); throw e; } finally { renovando = null; } })();
 }
-function programar() { clearTimeout(s.reloj); const yo = s; s.reloj = setTimeout(function otra() { if (s !== yo) return; if (Date.now() - s.actividad > INACTIVIDAD) return; renovar().catch(() => { if (s === yo && Date.now() < s.caduca - 15000) s.reloj = setTimeout(otra, 10000); }); }, Math.max(5000, s.caduca - Date.now() - 90000)); }
+function programar() { clearTimeout(s.reloj); const yo = s; s.reloj = setTimeout(function otra() { if (s !== yo) return; renovar().catch(() => { if (s === yo && Date.now() < s.caduca - 15000) s.reloj = setTimeout(otra, 10000); }); }, Math.max(5000, s.caduca - Date.now() - 90000)); }
 /** Pide algo al servidor. Si el acceso acaba de caducar, renueva una vez y repite. */
 export async function pedir(op, datos = {}, o = {}) {
   if (!s) throw fallo('Inicia sesión.', 401);
@@ -50,13 +49,10 @@ function escuchar(recibir, estado) {
 globalThis.OjoConector = () => ({
   async entrar(clave) {
     const v = await enviar({ op: 'entrar', clave, usuario: document.getElementById('usuario')?.value ?? '' }, { plazo: 20000 });
-    cerrar(); s = { token: v.token, renovar: v.renovar, caduca: v.caduca, tope: v.tope, actividad: Date.now() }; programar();
-    globalThis.OjoYo = { usuario: v.usuario, rol: v.rol, permisos: v.permisos }; dispatchEvent(new Event('ojo:dentro')); return { caduca: Date.now() + INACTIVIDAD };
+    cerrar(); s = { token: v.token, renovar: v.renovar, caduca: v.caduca, tope: v.tope }; programar();
+    globalThis.OjoYo = { usuario: v.usuario, rol: v.rol, permisos: v.permisos }; dispatchEvent(new Event('ojo:dentro')); return { caduca: v.tope };
   },
   consultar: (op, datos) => pedir(op, datos),
   escuchar(recibir, estado = () => {}) { s.avisar = estado; s.parar = escuchar(recibir, estado); return s.parar; },
   async salir() { const x = s; s?.parar?.(); if (x) x.avisar = null; try { if (x) await enviar({ op: 'salir' }); } finally { if (s === x) cerrar(); } },
 });
-// La actividad de la persona, no la de la página, es la que mantiene abierta la sesión.
-let ultima = 0;
-for (const t of ['pointerdown', 'keydown', 'wheel']) addEventListener(t, () => { if (!s || Date.now() - ultima < 5000) return; ultima = s.actividad = Date.now(); const j = globalThis.Ojo?.j; if (j?.ses) { j.ses.fin = Math.min(Date.now() + INACTIVIDAD, s.tope); j.ses.av = 0; } if (Date.now() > s.caduca - 90000) renovar().catch(() => {}); }, { passive: true, capture: true });

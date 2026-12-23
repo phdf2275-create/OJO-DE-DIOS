@@ -20,7 +20,7 @@ La base del juego (`hdf.sqlite3`) no cambia. Todo lo nuevo vive en `datos/ojo`, 
 | `viewer` | Consultar |
 
 - El propietario entra con la contraseña de siempre (usuario vacío). Los demás, con usuario y contraseña (Argon2id; scrypt si el Node de la VPS no lo trae).
-- Acceso de 15 minutos renovable con un token de un solo uso; si alguien reutiliza uno viejo se cierra la sesión entera. Máximo 12 horas y 30 minutos sin actividad.
+- Acceso de 15 minutos renovable con un token de un solo uso; si alguien reutiliza uno viejo se cierra la sesión entera. Máximo 12 horas; no se cierra por inactividad.
 - El panel no usa cookies, así que otra web no puede actuar en su nombre (CSRF). CORS sólo admite los orígenes exactos.
 - La auditoría va encadenada por huellas; la base rechaza cambios y borrados.
 
