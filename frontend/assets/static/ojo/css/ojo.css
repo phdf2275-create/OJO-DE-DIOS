@@ -249,7 +249,7 @@ th{background:#0e1523}tbody tr{transition:background .1s}
 .h-nodos button{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:0 6px;padding:6px 10px;border:1px solid rgba(90,125,190,.3);border-radius:8px;background:rgba(9,15,28,.8);font:500 12px/16px var(--mono);text-align:left}.h-nodos button:hover{border-color:var(--oro)}.h-nodos b{font-weight:500}.h-nodos span{color:#A3C8FF}.h-nodos .pto{margin:0}.h-nodos .barra{grid-column:1/-1;height:3px;margin-top:4px}
 .h-acc{position:absolute;left:14px;right:14px;bottom:14px;display:flex;gap:8px;flex-wrap:wrap}
 .vitrina .t3{background:radial-gradient(75% 80% at 50% 45%,#1f2f4f,#0c1322 75%)}
-.crece3{flex:1;min-height:150px}.visor{height:clamp(210px,34vh,330px);flex:none;border-bottom:1px solid #223049}.banda{height:150px;flex:none;background:radial-gradient(60% 100% at 50% 60%,#33270f,#0d1320 78%);border-bottom:1px solid #223049}
+.visor.foto{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;padding:12px;background:radial-gradient(70% 90% at 50% 55%,#1d2b46,#0d1320 80%)}.visor.foto img{width:100%;height:100%;object-fit:contain}.crece3{flex:1;min-height:150px}.visor{height:clamp(210px,34vh,330px);flex:none;border-bottom:1px solid #223049}.banda{height:150px;flex:none;background:radial-gradient(60% 100% at 50% 60%,#33270f,#0d1320 78%);border-bottom:1px solid #223049}
 .mini3{position:absolute!important;right:4px;bottom:4px;width:58px;height:58px}
 .ficha3{flex-direction:row;align-items:stretch;background:linear-gradient(100deg,#1c2b49,#111827 60%)}.retrato{width:190px;height:142px;flex:none;-webkit-mask:linear-gradient(90deg,#000 80%,transparent);mask:linear-gradient(90deg,#000 80%,transparent)}
 .cofreE{position:relative}.cofreE .t3{position:absolute;right:4px;top:0;width:118px;height:74px}.cofreE .t3+b{padding-right:120px}
@@ -306,3 +306,7 @@ tr.nuevo td{animation:nuevo 2.4s ease-out}@keyframes nuevo{0%{background:rgba(21
 @media(max-width:1023px){.pendi{min-height:150px}}
 #franja button{flex:none}
 @media(max-width:600px){#franja div{padding-inline:14px}#franja svg.i{display:none}}
+
+.carta img.evo{object-fit:contain;aspect-ratio:26/16}.galeria.cuenta{grid-template-columns:repeat(auto-fill,minmax(132px,1fr));max-height:420px;overflow:auto}.carta.fija:hover{transform:none}.carta.fija{cursor:default}
+/* Mandos de la partida: el rótulo cabe siempre en su botón y las pestañas no se cortan. */
+.seg{flex-shrink:0}#oRel .b,#oCong .b,.g2:has(#oRel) .b{min-width:0;padding-inline:8px;gap:6px;white-space:normal;line-height:1.15}

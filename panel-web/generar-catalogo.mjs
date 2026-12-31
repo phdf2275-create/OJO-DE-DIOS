@@ -1,7 +1,7 @@
 /* Extrae del código del juego los catálogos que muestra el panel (valores de serie) y los planos de los mapas.
    Uso: node generar-catalogo.mjs <carpeta «frontend» del juego completo>   →  catalogo.json y planos.json */
 import { build } from 'esbuild';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -18,11 +18,11 @@ import { stockOf } from './game/weapons/weapon-combat';
 import { EMOTES, DEATH_FX, STOCK_EXPRESSIONS } from './game/cosmetics/expressions';
 import { QUEUES, MAP_POOL, STOCK_CHEST, STOCK_CHANCE } from './game/match/match-rules';
 import { GAME_MAPS, TRAINING_MAP, MAP_VARIANT, mapFile } from './game/maps/map-catalog';
-import { THEMES, RARITY } from './game/cosmetics/themes.js';
+import { THEMES, RARITY, TINTS, TINT_NAMES, TINT_PRICE, tintId } from './game/cosmetics/themes.js';
 import { SECCIONES, MAPAS } from './game/live/secciones.js';
 import * as EVO from './game/weapons/evolutions.js';
 import { UP_COST } from './game/weapons/attachments.js';
-export { UP_COST, SECCIONES, MAPAS, EVO };
+export { TINTS, TINT_NAMES, TINT_PRICE, tintId, UP_COST, SECCIONES, MAPAS, EVO };
 export { WEAPONS, WORKSHOP, specOf, modKey, STOCK_CHEST, STOCK_CHANCE, GAME_MAPS, TRAINING_MAP, MAP_VARIANT, mapFile, THEMES, RARITY, ARMORY, ARMORY_CATS, ARMORY_SKINS, HDF_PACKS, STOCK_PRICES, FINISHES, CORE_SKINS, STOCK_PAINTS, stockOf, EMOTES, DEATH_FX, STOCK_EXPRESSIONS, QUEUES, MAP_POOL };`;
 const tmp = join(tmpdir(), `hdf-cat-${process.pid}.mjs`);
 await build({ stdin: { contents: entrada, resolveDir: RAIZ, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', outfile: tmp, logLevel: 'error',
@@ -49,7 +49,18 @@ const cat = { items, cats: C.ARMORY_CATS, cofre: { prob: Math.round(C.STOCK_CHAN
 cat.secciones = C.SECCIONES.map(s => ({ id: s.id, nombre: s.nombre, ...(s.fija ? { fija: true } : {}), hijas: s.hijas.map(h => ({ id: h.id, nombre: h.nombre })) })); cat.lugares = C.MAPAS;
 /* Evolutivas y cofre: no son artículos del inventario, se venden aparte. */
 cat.evolutivas = C.ARMORY.flatMap(w => C.EVO.disenosDe(w.id).map(d => ({ id: `v:${w.id}:${d}`, nombre: `${w.name} · ${C.EVO.DISENOS[d].nombre ?? C.EVO.DISENOS[d].name ?? d}`, precio: C.EVO.precioEvo(w.id, d) }))); cat.cofreEvo = C.EVO.COFRE.base;
-writeFileSync(join(AQUI, 'catalogo.json'), JSON.stringify(cat));
+cat.disenos = Object.fromEntries(Object.values(C.EVO.DISENOS).map(d => [d.id, { n: d.nombre, c: d.colores, disparo: d.disparo, muerte: d.muerte, emote: d.emote, arma: C.EVO.armaDe(d.id) }]));
+/* Emotes de muerte de las evolutivas (no se venden) y tintes del Vestuario. */
+const extra = Object.values(C.EVO.DISENOS).map((d, i) => ({ id: 'x:' + C.EVO.fxDeEvo(d.id), n: i + 1, tipo: 'evoemote', dis: d.id, nombre: 'Emote ' + d.emote[0], cat: 'Emote de evolutiva', desc: `${d.nombre}: ${d.emote[1]}`, rareza: 3, moneda: 'diam', precio: 0, noVenta: true }));
+C.TINTS.forEach((c, i) => extra.push({ id: 'c:' + C.tintId(c), n: i + 1, tipo: 'tinte', color: c, nombre: `Tinte ${(C.TINT_NAMES[i] ?? c).toLowerCase()}`, cat: 'Tinte del Vestuario', desc: 'Sirve para todas las prendas', rareza: 0, moneda: 'diam', precio: C.TINT_PRICE.color }));
+extra.push({ id: 'c:libre', n: C.TINTS.length + 1, tipo: 'tinte', color: '', nombre: 'Tinte libre', cat: 'Tinte del Vestuario', desc: 'Cualquier color a medida, para todas las prendas', rareza: 2, moneda: 'diam', precio: C.TINT_PRICE.libre });
+/* Fotos de armas y granadas: las hojas de la selección de armas del juego. */
+const ARMAS = join(AQUI, 'armas'), IMG = join(RAIZ, 'assets/static/img');
+if (existsSync(join(IMG, 'seleccion'))) { mkdirSync(ARMAS, { recursive: true }); for (const s of ['normal', 'oro', 'neon', 'magma']) cpSync(join(IMG, `seleccion/armas-${s}.webp`), join(ARMAS, `armas-${s}.webp`)); for (const w of ['w49', 'w50']) cpSync(join(IMG, `siluetas/${w}.webp`), join(ARMAS, `${w}.webp`)); }
+/* Fotos de las evolutivas: una hoja por clase de arma, las mismas del juego. */
+const FOTOS = join(RAIZ, 'assets/static/img/evolutivas'), SALE = join(AQUI, 'evolutivas'); cat.evoHoja = {};
+if (existsSync(FOTOS)) { mkdirSync(SALE, { recursive: true }); for (let i = 0; i < 8; i++) { cpSync(join(FOTOS, `m-${i}.json`), join(SALE, `m-${i}.json`)); for (const k of Object.keys(JSON.parse(readFileSync(join(SALE, `m-${i}.json`))))) cat.evoHoja[k.split(':')[0]] = i; } }
+writeFileSync(join(AQUI, 'catalogo.json'), JSON.stringify({ ...cat, items: [...items, ...extra] }));
 /* Precios de serie para la economía estricta del servidor. */
 const servidor = join(AQUI, '..', 'vps/HDF-SERVER/control'); if (existsSync(servidor)) writeFileSync(join(servidor, 'precios.json'), JSON.stringify({ items: Object.fromEntries(items.filter(x => x.precio > 0).map(x => [x.id, [x.moneda === 'diam' ? 'diamantes' : 'oro', x.precio]]).concat(cat.evolutivas.map(x => [x.id, ['diamantes', x.precio]]))), piezas: C.UP_COST, evolutivas: C.EVO.DIAMANTES }));
 console.log(items.length + ' artículos', Object.entries(Object.groupBy(items, x => x.tipo)).map(([k, l]) => k + ' ' + l.length).join(', '));

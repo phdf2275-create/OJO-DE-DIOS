@@ -17,6 +17,8 @@ const nombre = (m, ext) => basename(Object.keys(m.metafile.outputs).find(f => f.
 writeFileSync(join(SAL, 'assets/icono.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26" fill="none" stroke="#D6AD55" stroke-width="1.8"><path d="M13 2l9.5 5.5v11L13 24l-9.500-5.500v-11z" fill="#181204"/><path d="M6.500 13S9 9 13 9s6.500 4 6.500 4-2.500 4-6.500 4-6.500-4-6.500-4z"/><circle cx="13" cy="13" r="1.800" fill="#D6AD55"/></svg>');
 writeFileSync(join(SAL, 'index.html'), readFileSync(join(AQUI, '../frontend/ui/screens/ojo/view/ojo.html'), 'utf8').replace('{{CSS}}', nombre(b, '.css')).replace('{{JS}}', nombre(a, '.js')));
 /* Secciones con permisos (versiones, contenido, terminal, equipo): se publican tal cual y se cargan después del panel. */
+cpSync(join(AQUI, 'armas'), join(SAL, 'assets/armas'), { recursive: true });
+cpSync(join(AQUI, 'evolutivas'), join(SAL, 'assets/evolutivas'), { recursive: true });
 cpSync(join(AQUI, 'control'), join(SAL, 'assets/control'), { recursive: true });
 /* La pantalla de actualización es la misma del juego: la vista previa no puede quedarse atrás. */
 const PANTALLA = join(AQUI, 'actualizar'); cpSync(PANTALLA, join(SAL, 'assets/control/actualizar'), { recursive: true }); cpSync(join(AQUI, 'vendor'), join(SAL, 'assets/control/vendor'), { recursive: true });

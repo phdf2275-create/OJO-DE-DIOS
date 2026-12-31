@@ -9,6 +9,8 @@ const hora=t=>new Date(t).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-d
 const fecha=t=>new Date(t).toLocaleDateString('es-ES',{day:'numeric',month:'short'});
 const hace=t=>{if(!t)return'—';const m=Math.max(0,(Date.now()-t)/6e4);return m<1?'ahora':m<60?`hace ${m|0} min`:m<1440?`hace ${m/60|0} h`:`hace ${m/1440|0} d`};
 const lim=(v,a,b)=>Math.min(b,Math.max(a,v)),mayus=s=>s[0].toUpperCase()+s.slice(1);
+/* Las 2.209 evolutivas ocupan poco en el catálogo y aquí se tratan como un artículo más. */
+CATALOGO.items.push(...CATALOGO.evolutivas.map((x,i)=>({id:x.id,n:i+1,tipo:'evolutiva',dis:x.id.split(':')[2],nombre:x.nombre,cat:'Arma evolutiva',rareza:4,moneda:'diam',precio:x.precio})));
 const _idx=new Map(CATALOGO.items.map(x=>[x.id,x])),item=id=>_idx.get(id);
 
 /* — Iconos (trazo) — */

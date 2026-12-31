@@ -27,7 +27,13 @@ const publicar=(cambios,nota,bien,motivo)=>hacer('config-publicar',{cambios,nota
 /* Valor de una regla del juego: el publicado o, si nadie lo tocó, el de serie. */
 const serieDe=k=>{const[g,a]=k.split('.');return(g==='f'?FISICA:OBJETIVOS)[a][2]};
 const leer=k=>{const[g,a]=k.split('.');return cfgJ()[g]?.[a]??serieDe(k)};
-const nomDe=id=>{if(!id)return'';const p=id.split(':');return p[0]==='s'&&p[2]?`${item('s:'+p[2])?.nombre||p[2]}, ${item('w:'+p[1])?.nombre||p[1]}`:item(id)?.fam?`${item(id).fam}: ${item(id).nombre}`:item(id)?.nombre||id};
+let _evo;const nomEvo=k=>(_evo??=new Map(CATALOGO.evolutivas.map(x=>[x.id.slice(2),x.nombre]))).get(k)||k;
+/* Fragmentos y niveles viajan como c:frag.arma.diseño.n y c:nivel.arma.diseño.n: es lo que acepta el servidor instalado. */
+const envioEvo=id=>{const m=/^c:(frag|nivel)\.(\w+)\.(\w+)\.(\d+)$/.exec(id);return m&&{k:m[1],evo:m[2]+':'+m[3],n:+m[4]}};
+/* Foto de una evolutiva (arma:diseño). La hoja de su clase se descarga una vez, cuando hace falta. */
+const HOJAS=new Map(),fotoLista=new Map();
+const evoI=(k,c='')=>{const n=CATALOGO.evoHoja[k.split(':')[0]],u=fotoLista.get(k);if(!u&&n!=null&&!HOJAS.has(n))HOJAS.set(n,fetch(`./assets/evolutivas/m-${n}.json`).then(r=>r.ok?r.json():Promise.reject(Error(r.status))).then(d=>{for(const q in d)fotoLista.set(q,d[q]);$$('img[data-evo]').forEach(e=>{const s=fotoLista.get(e.dataset.evo);if(s&&!e.src){e.src=s;e.classList.add('ok')}})}).catch(()=>{setTimeout(()=>HOJAS.delete(n),5000)}));return`<img data-evo="${h(k)}" alt="" class="evo ${c} ${u?'ok':''}" ${u?`src="${u}"`:''}>`};
+const nomDe=id=>{if(!id)return'';const p=id.split(':'),z=envioEvo(id);return z?z.k==='frag'?`${num(z.n)} fragmentos de ${nomEvo(z.evo)}`:`${nomEvo(z.evo)}, nivel ${z.n}`:p[0]==='v'?'Evolutiva: '+nomEvo(p[1]+':'+p[2]):p[0]==='g'?`${num(+p[3])} fragmentos de ${nomEvo(p[1]+':'+p[2])}`:id==='c:libre'?'Tinte libre':p[0]==='s'&&p[2]?`${item('s:'+p[2])?.nombre||p[2]}, ${item('w:'+p[1])?.nombre||p[1]}`:item(id)?.fam?`${item(id).fam}: ${item(id).nombre}`:item(id)?.nombre||id};
 const mantAhora=()=>{const m=cfgJ().mant;return m&&Date.now()<m.t+m.min*6e4?m:null};
 
 addEventListener('ojo:aviso',e=>{if(!sesion)return;const m={live:['config'],envio:['envios','movimientos','expediente','resumen'],solicitudes:['solicitudes','resumen'],moderacion:['reportes','expediente','resumen']}[e.detail?.tipo];if(m)repasar(...m)});
@@ -50,7 +56,10 @@ class SalaReal{
   (x.actors||[]).forEach((a,k)=>{const e=this.ent[k]||(this.ent[k]={k,k_:0,m_:0,desde:0,tiros:0,aciertos:0,cabezas:0,reacs:[],vmax:0});Object.assign(e,{nombre:a.n||'Jugador',eq:a.s?1:0,bot:!a.h,arma:'w:'+a.w,id:uids.get(k)||null})});
   const p=planoDe(x.map);if(p){this.R=p.R;this.plano=p.c}}
  usa(){MW=this.W;MH=this.H}
- async traer(){const n=performance.now();if(this.ocup||n<this.prox||this.fin)return;this.ocup=true;try{const b=await pedirOp('partida',{id:this.id,desde:this.desde});this.desde=b.sig;this.recibe(b)}catch(e){if(e.status===404)this.cerrar()}finally{this.ocup=false;this.prox=performance.now()+900}}
+ async traer(){const n=performance.now();if(this.ocup||n<this.prox||this.fin)return;this.ocup=true;try{const b=await pedirOp('partida',{id:this.id,desde:this.desde});this.desde=b.sig;this.recibe(b)}catch(e){if(e.status===404&&!await this.relevo())this.cerrar()}finally{this.ocup=false;this.prox=performance.now()+900}}
+ /* En línea se mira por los ojos de un jugador. Si deja de informar (minimiza o se va) se sigue por los de otro de la misma partida. */
+ async relevo(){const on=this.s.meta?.online;if(!on||this.fin)return false;const l=await pedirOp('partidas',{}).then(v=>v.partidas,()=>[]),p=l.find(x=>x.id!==this.id&&x.meta?.online===on);if(!p)return false;
+  delete SALAS[this.id];SALAS[p.id]=new SalaReal(p);if(U.sala===this.id){U.sala=p.id;invalidar('partidas');VISTAS.observatorio.lento(true)}return true}
  recibe(b){this.meta(b);this.s={...this.s,...b,jugadores:this.s.jugadores};const l=b.last||{},W=this.W/2,H=this.H/2;
   for(const f of b.cuadros){const u=this.q.at(-1);if(u&&f[0]<=u.t)continue;this.q.push({t:f[0],s:[f[1],f[2]],z:f[3],c:f[5],ct:f[6],e:f[7].map(a=>[a[0]+W,a[1]+H,a[2],a[3],a[4],a[5],a[6],a[7]])});if(u&&u.z!==f[3]&&f[3]>=0)this.suceso(`Zona para ${f[3]?'Rojo':'Azul'}`,'oro',f[0]);if(u&&u.c!==2&&f[5]===2)this.suceso('Carga armada','oro',f[0]);if(u&&u.c===2&&f[5]===3)this.suceso('Detonó la carga','oro',f[0])}
   if(this.q.length>18000)this.q.splice(0,this.q.length-18000);
