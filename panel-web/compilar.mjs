@@ -18,6 +18,8 @@ writeFileSync(join(SAL, 'assets/icono.svg'), '<svg xmlns="http://www.w3.org/2000
 writeFileSync(join(SAL, 'index.html'), readFileSync(join(AQUI, '../frontend/ui/screens/ojo/view/ojo.html'), 'utf8').replace('{{CSS}}', nombre(b, '.css')).replace('{{JS}}', nombre(a, '.js')));
 /* Secciones con permisos (versiones, contenido, terminal, equipo): se publican tal cual y se cargan después del panel. */
 cpSync(join(AQUI, 'control'), join(SAL, 'assets/control'), { recursive: true });
+/* La pantalla de actualización es la misma del juego: la vista previa no puede quedarse atrás. */
+const PANTALLA = join(AQUI, 'actualizar'); cpSync(PANTALLA, join(SAL, 'assets/control/actualizar'), { recursive: true }); cpSync(join(AQUI, 'vendor'), join(SAL, 'assets/control/vendor'), { recursive: true });
 const l = [...readdirSync(SAL).filter(f => f !== 'assets'), ...readdirSync(join(SAL, 'assets'), { recursive: true }).map(f => 'assets/' + f).filter(f => statSync(join(SAL, f)).isFile())];
 let t = 0; for (const f of l) { const n = statSync(join(SAL, f)).size; t += n; console.log(String((n / 1024).toFixed(1)).padStart(8) + ' KB  ' + f); }
 console.log(`\nListo: ${l.length} archivos, ${(t / 1024).toFixed(0)} KB en ${SAL}`);

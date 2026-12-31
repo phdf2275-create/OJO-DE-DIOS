@@ -21,6 +21,11 @@ const conocidas = new Set([
   '69e5171089ca9ef91a2488375ba509a86eadfbc7e0c9560d1935fcfc0458f073', // esquema equivalente del primer kit
   'e077394db3e398cb1dbc752b902a73ab51fbac17361b6c7cbf02e26feca047f5'
 ]);
+/** Un Caddyfile que sólo publica los tres dominios de HDF se puede sustituir. Si lleva otros sitios u opciones globales, no se toca. */
+export function soloHdf(b) {
+  const s=normal(b).split('\n').filter(l=>/^\S.*\{\s*$/.test(l)).map(l=>l.replace(/\{\s*$/,'').trim());
+  return s.length>0&&s.every(x=>['apidatabase.zap.cloud','bulletstromroyalemultiplayer.zap.cloud','ojo-de-dios-hdf.zap.cloud'].includes(x));
+}
 function revisarRuta(p) {
   const st=fs.lstatSync(p,{throwIfNoEntry:false});
   if(st?.isSymbolicLink())throw Error('Ruta redirigida. Revisa '+p);
@@ -63,12 +68,14 @@ function listar(dir,prefix='') {
   }
   return lista;
 }
+/** El módulo ws 8 que ya funciona en la VPS se conserva. */
+function wsInstalado(base) { try { return JSON.parse(fs.readFileSync(path.join(base,'node_modules','ws','package.json'),'utf8')).version.startsWith('8.'); } catch { return false; } }
 export async function preparar(base,caddy,{nueva=false,actualizar=false}={}) {
   const plan=[];
   const partes = [
     [path.join(kit,'HDF-SERVER'),base,['api.mjs','ojo.mjs','esquema.sql','multiplayer.mjs','package.json','package-lock.json',
-       ...listar(path.join(kit,'HDF-SERVER'),'control'),...listar(path.join(kit,'HDF-SERVER'),'node_modules')]],
-    [path.join(kit,'caddy'),caddy,['Caddyfile','caddy_windows_amd64.exe']]
+       ...listar(path.join(kit,'HDF-SERVER'),'control'),...(wsInstalado(base)?[]:listar(path.join(kit,'HDF-SERVER'),'node_modules'))]],
+    [path.join(kit,'caddy'),caddy,['Caddyfile',...(fs.existsSync(path.join(kit,'caddy','caddy_windows_amd64.exe'))&&!fs.existsSync(path.join(caddy,'caddy_windows_amd64.exe'))?['caddy_windows_amd64.exe']:[])]]   // si la VPS ya tiene el suyo se conserva
   ];
   for(const [src,dst,files] of partes){
     if(path.resolve(src).toLowerCase()===path.resolve(dst).toLowerCase())throw Error('Extrae el kit en C:\\HDF-Reparado, separado de la instalación.');
@@ -86,7 +93,7 @@ export async function preparar(base,caddy,{nueva=false,actualizar=false}={}) {
             (name==='ojo.mjs' && hash(data)==='3b309f04a4d461c90446c13c221f6fde031fc991588eb3f09f62c799a2808d27') ||
             (name==='ojo.mjs' && (hash(data)==='d7b2acb73be93d2cc0d33a819e08dc5f13db35fcf47da6b84001cb088dad686c' || data.includes("from './control/index.mjs'"))) ||
             name.startsWith('control'+path.sep) ||
-            (name==='Caddyfile' && normal(data).replace(/\s+/g,' ')==='apidatabase.zap.cloud { reverse_proxy 127.0.0.1:8080 } bulletstromroyalemultiplayer.zap.cloud { reverse_proxy 127.0.0.1:7777 }') || (name==='multiplayer.mjs' && actualizar) || conocidas.has(hash(data)) ||
+            (name==='Caddyfile' && normal(data).replace(/\s+/g,' ')==='apidatabase.zap.cloud { reverse_proxy 127.0.0.1:8080 } bulletstromroyalemultiplayer.zap.cloud { reverse_proxy 127.0.0.1:7777 }') || (name==='Caddyfile' && soloHdf(data)) || (name==='multiplayer.mjs' && actualizar) || conocidas.has(hash(data)) ||
             (!name.endsWith('.exe') && normal(content)===normal(data));
         if (!permiso)throw Error('Tu copia es diferente. Se conserva '+to+'. Revisa la diferencia antes de instalar.');
       }

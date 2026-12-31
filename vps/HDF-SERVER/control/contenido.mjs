@@ -15,6 +15,14 @@ export function medirWebp(b) {
   if (t === 'VP8 ' && b[23] === 0x9d && b[24] === 1 && b[25] === 0x2a) return { w: b.readUInt16LE(26) & 0x3fff, h: b.readUInt16LE(28) & 0x3fff };
   return null;
 }
+/** Medidas de un GIF y cuántos cuadros tiene. */
+export function medirGif(b) {
+  if (b.length < 14 || !/^GIF8[79]a$/.test(b.toString('latin1', 0, 6)) || b.at(-1) !== 0x3b) return null;
+  const r = { w: b.readUInt16LE(6), h: b.readUInt16LE(8), cuadros: 0 }; let i = 13 + (b[10] & 128 ? 3 * 2 ** ((b[10] & 7) + 1) : 0);
+  const bloques = () => { while (i < b.length && b[i]) i += b[i] + 1; i++; };
+  while (i < b.length && b[i] !== 0x3b) { if (b[i] === 0x21) { i += 2; bloques(); } else if (b[i] === 0x2c) { r.cuadros++; const f = b[i + 9]; i += 10 + (f & 128 ? 3 * 2 ** ((f & 7) + 1) : 0) + 1; bloques(); } else return null; }
+  return i < b.length && r.cuadros ? r : null;
+}
 const USOS = { miniatura: { razon: 16 / 9, min: 320, max: 1600, peso: 600 * 1024 }, splash: { razon: 16 / 9, min: 960, max: 2560, peso: 1800 * 1024 } };
 
 export function crearContenido(ctl, { error, emitir }) {
@@ -29,6 +37,12 @@ export function crearContenido(ctl, { error, emitir }) {
       if (Math.abs(m.w / m.h / u.razon - 1) > .02) error(400, 'La imagen debe ser 16:9.'); if (m.w < u.min || m.w > u.max) error(400, `El ancho debe estar entre ${u.min} y ${u.max} píxeles.`);
       return { d, ...m }; }).sort((a, z) => a.w - z.w).map(x => ({ sha: almacen.poner(x.d), w: x.w, h: x.h, bytes: x.d.length }));
     auditar(yo.usuario, 'imagen-subir', b.uso, { variantes: r.map(x => x.sha.slice(0, 12) + ' ' + x.w + 'x' + x.h) }); return { variantes: r };
+  }
+  /** Diapositiva de la pantalla de actualización: GIF o WebP (también animado), tal como se sube. */
+  function animada(b, yo) {
+    const d = Buffer.from(String(b.datos ?? ''), 'base64'), gif = medirGif(d), m = gif ?? medirWebp(d); if (!m) error(400, 'Usa una imagen GIF o WebP correcta.');
+    if (d.length > 4 * 1024 * 1024) error(413, 'La imagen pesa más de 4 MB. Reduce su tamaño o su duración.'); if (m.w < 320 || m.w > 2560 || m.h < 180 || m.h > 1440) error(400, 'La imagen debe medir entre 320×180 y 2560×1440 píxeles.');
+    const h = almacen.poner(d); auditar(yo.usuario, 'imagen-subir', 'actualizacion', { sha: h.slice(0, 12), tipo: gif ? 'gif' : 'webp', medidas: m.w + 'x' + m.h }); return { sha: h, tipo: gif ? 'gif' : 'webp', w: m.w, h: m.h, bytes: d.length };
   }
   function guardar(b, yo) {
     if (!Object.hasOwn(SERIE, b.tipo) || typeof b.id !== 'string' || !/^[a-z0-9-]{2,40}$/.test(b.id)) error(400, 'Elemento desconocido.');
@@ -53,7 +67,7 @@ export function crearContenido(ctl, { error, emitir }) {
     for (const x of q('SELECT * FROM contenido ORDER BY tipo,id').all()) r[x.tipo][x.id] = { ...JSON.parse(x.doc), v: x.version };
     const cuerpo = { modos: r.modo, eventos: r.evento }; return memo = { version: sha(JSON.stringify(cuerpo)).slice(0, 16), ...cuerpo };
   }
-  return { imagen, guardar, publico,
+  return { imagen, animada, guardar, publico,
     lista() { const p = publico(), unir = (tipo, cambios) => SERIE[tipo].map(([id, serie, etiqueta]) => ({ id, serie, etiqueta, titulo: serie, ...cambios[id], tipo }));
       return { version: p.version, modos: unir('modo', p.modos), eventos: unir('evento', p.eventos) }; } };
 }

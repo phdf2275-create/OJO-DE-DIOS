@@ -1,13 +1,14 @@
-﻿OJO DE DIOS  |  Actualizar la VPS con el panel ampliado
+﻿OJO DE DIOS 0.13.1  |  Actualizar la VPS
 
-Qué trae: administradores con roles, bóveda de la VPS, actualizaciones del
-juego, modos y eventos en vivo, terminal MCP, fallos y arreglos.
-Las cuentas, partidas y salas del juego no se tocan: lo nuevo usa su propia
-base en datos\ojo.
+Lee antes LEEME-PRIMERO.md: trae el orden completo, las pruebas y cómo volver
+atrás. Las cuentas y los guardados no se tocan.
+
+Este paquete no incluye la clave de firma ojo-firma.pem. Usa la que ya tiene tu
+VPS. Si no tiene, ponla en C:\HDF-0131\firma. Caddy 2.11.9 va incluido.
 
 1. ANTES
 
-Guarda una copia de firma\ojo-firma.pem fuera de la VPS y no la compartas.
+Guarda una copia de tu ojo-firma.pem fuera de la VPS y no la compartas.
 Con ella se firman las actualizaciones: quien la tenga puede publicar en tu
 nombre, y si se pierde los juegos instalados no podrán volver a actualizarse.
 No la subas a Netlify ni a ninguna carpeta pública.
@@ -16,17 +17,18 @@ El reinicio desconecta las salas y las sesiones del panel durante un momento.
 
 2. EN LA VPS
 
-Copia esta carpeta completa a C:\HDF-Netlify, revisa VPS.ps1, abre Windows
-PowerShell como administrador y ejecuta, una por una
+Descomprime los ZIP 1, 2 y 3 juntos en C:\HDF-0131. Deben quedar dentro las
+carpetas HDF-SERVER y caddy y el archivo VPS.ps1. Abre Windows PowerShell como administrador y ejecuta, una por una
 
-Set-Location C:\HDF-Netlify
+Set-Location C:\HDF-0131
 Unblock-File -LiteralPath .\VPS.ps1
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned -Force
 .\VPS.ps1 -Accion Actualizar
 
 El script prueba el paquete con datos temporales, hace copia, instala las
 claves en la carpeta privada y copia la web del panel. Si algo falla restaura
-la copia. No uses Instalar ni BaseNueva para esta operación.
+la copia. Usa Instalar sólo si el servidor nunca se instaló en esta VPS: los pasos
+están en LEEME-PRIMERO.md.
 
 SERVIDOR ACTUALIZADO confirma el reinicio. Para revisar el estado
 
@@ -34,7 +36,7 @@ SERVIDOR ACTUALIZADO confirma el reinicio. Para revisar el estado
 
 No abras al público los puertos 7777, 8080 ni 2019.
 
-Cuando termine y tengas tu copia, borra C:\HDF-Netlify\firma de la VPS: el
+Cuando termine y tengas tu copia, borra C:\HDF-0131\firma de la VPS: el
 servidor ya usa la suya en la carpeta privada.
 
 3. PRIMERA ENTRADA
@@ -47,7 +49,7 @@ Después
   Mi perfil          vincula la VPS y, si quieres hablar con Claude en la
                      Terminal, guarda tu clave de la API
   Administradores    crea los accesos de tu equipo y las claves MCP
-  Actualizaciones    sube el .exe 0.13.0 como primera versión
+  Actualizaciones    sube el .exe 0.13.1
 
 La VPS necesita Node 24 o posterior.
 

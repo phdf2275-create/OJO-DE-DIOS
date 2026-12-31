@@ -16,7 +16,7 @@ export function colocar(dir,origen){
     else if(publica(fs.readFileSync(firma,'utf8'))!==publica(pem))
       throw Error('La VPS ya firma con otra clave. Se conserva la suya. Revisa '+firma);
   }
-  if(!fs.existsSync(firma))throw Error('Falta firma\\ojo-firma.pem en el paquete.');
+  if(!fs.existsSync(firma))throw Error('Esta VPS no tiene todavía la clave de firma. Copia tu ojo-firma.pem en la carpeta firma de este paquete y repite. Sin ella no se pueden publicar versiones.');
   return publica(fs.readFileSync(firma,'utf8'));
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){

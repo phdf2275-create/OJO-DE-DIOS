@@ -13,11 +13,13 @@ import {setTimeout as pausa} from 'node:timers/promises';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const server = path.join(root,'HDF-SERVER');
-const exe = path.join(root,'caddy','caddy_windows_amd64.exe');
+const suyo = path.join(root,'caddy','caddy_windows_amd64.exe');
+// Caddy 2.11.9 oficial (github.com/caddyserver/caddy). Si falta en el paquete se usa el de la VPS.
+const exe = fs.existsSync(suyo) ? suyo : path.join('C:\\caddy','caddy_windows_amd64.exe');
 const config = path.join(root,'caddy','Caddyfile');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(),'hdf-ensayo-'));
 const procesos = [];
-const esWindows = process.platform === 'win32';
+const conCaddy = fs.existsSync(exe), esWindows = process.platform === 'win32' && conCaddy;
 const env = { ...process.env, APPDATA:temp, LOCALAPPDATA:temp, DATOS:path.join(temp,'datos'),
   ANFITRION:'127.0.0.1', MP_ANFITRION:'127.0.0.1' };
 delete env.NODE_OPTIONS;
@@ -71,15 +73,15 @@ async function probar() {
   const caddyText=fs.readFileSync(config,'utf8');
   const esperado='apidatabase.zap.cloud { reverse_proxy 127.0.0.1:8080 } bulletstromroyalemultiplayer.zap.cloud { reverse_proxy 127.0.0.1:7777 }';
   if (caddyText.charCodeAt(0)===0xFEFF || !caddyText.trim().replace(/\s+/g,' ').startsWith(esperado+' ojo-de-dios-hdf.zap.cloud {')) throw new Error('Caddyfile distinto del esperado. Revisa los dominios, los puertos y la codificación.');
-  if (createHash('sha256').update(fs.readFileSync(exe)).digest('hex')!=='b85c0afa336d6e9dbcb1f5216f062d14fe6f770e7b9b5b4984dd7d97c983588c')
-    throw new Error('El ejecutable de Caddy ha cambiado respecto a juntos.zip.');
+  if (exe===suyo && createHash('sha256').update(fs.readFileSync(exe)).digest('hex')!=='2622e239c79df700b0eb92cbd950d1edee365e155a7859f358f0e55f002df591')
+    throw new Error('El ejecutable de Caddy no es el oficial 2.11.9 del paquete.');
   const ws=JSON.parse(fs.readFileSync(path.join(server,'node_modules','ws','package.json'),'utf8'));
   console.log('OK  Tres destinos de Caddy y archivos del servidor. ws '+ws.version);
   if (esWindows) {
     const val=spawnSync(exe,['validate','--config',config,'--adapter','caddyfile'],{env,cwd:temp,encoding:'utf8',timeout:30000,windowsHide:true});
     if (val.status!==0) throw new Error('Caddy validate: '+(val.error?.message || val.stderr || val.stdout));
     console.log('OK  Caddy validó el Caddyfile de producción.');
-  } else console.log('AVISO  Esta máquina no es Windows. Prueba directa de Node sin ejecutar el Caddy de Windows.');
+  } else console.log('AVISO  No hay Caddy en este equipo. Prueba directa de Node, sin el proxy.');
   const [a,b,pa,pb,paOjo]=await puertosLibres();
   const local='http://127.0.0.1:'+(esWindows?paOjo:a);
   const clave=randomBytes(28).toString('base64url');
@@ -137,4 +139,4 @@ try {
   console.error('PRUEBA DETENIDA | '+e.message);
   process.exitCode=1;
 } finally { await apagar(); }
-if (!process.exitCode) console.log(esWindows?'PRUEBA LOCAL SUPERADA':'PRUEBA NODE SUPERADA | Falta Caddy en Windows');
+if (!process.exitCode) console.log(esWindows?'PRUEBA LOCAL SUPERADA':'PRUEBA NODE SUPERADA | Sin Caddy en este equipo');

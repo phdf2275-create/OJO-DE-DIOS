@@ -1,0 +1,8 @@
+# Cabeceras de Netlify. Los archivos de control no llevan huella en el nombre: se revisan siempre para no mezclar versiones.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: public, max-age=0, must-revalidate

@@ -11,12 +11,21 @@ ojo-de-dios-hdf.zap.cloud {
 		path /
 		method POST OPTIONS
 	}
+	@salud {
+		path /health
+		method GET
+	}
 	@eventos {
 		path /
 		method GET
 		header Accept *text/event-stream*
 	}
 	handle @consultas {
+		reverse_proxy 127.0.0.1:8080 {
+			header_up Host ojo-de-dios-hdf.zap.cloud
+		}
+	}
+	handle @salud {
 		reverse_proxy 127.0.0.1:8080 {
 			header_up Host ojo-de-dios-hdf.zap.cloud
 		}
@@ -31,7 +40,7 @@ ojo-de-dios-hdf.zap.cloud {
 		header {
 			X-Content-Type-Options nosniff
 			Referrer-Policy no-referrer
-			X-Frame-Options DENY
+			X-Frame-Options SAMEORIGIN
 			Cache-Control "no-store"
 		}
 		@disponible file /index.html

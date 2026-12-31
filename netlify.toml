@@ -1,6 +1,6 @@
 [build]
   base = "panel-web"
-  command = "npm run build"
+  command = "npm run build && cp _headers ojo-web/_headers"
   publish = "ojo-web"
 
 [build.environment]

@@ -13,6 +13,7 @@ import { crearHerramientas } from './herramientas.mjs';
 import { crearTerminal } from './terminal.mjs';
 import { crearMcp } from './mcp.mjs';
 import { crearJuego } from './juego.mjs';
+import { crearDiscord } from './discord.mjs';
 
 const MAX_VIVO = 4000;
 export function crearControl({ datos, reservado, Fallo, limitar, cuerpo, permitidos, verificarDueno, avisarPanel, cerrada, puente }) {
@@ -26,7 +27,7 @@ export function crearControl({ datos, reservado, Fallo, limitar, cuerpo, permiti
   setInterval(() => { for (const r of vivos) if (r.destroyed || r.writableLength > 65536) { r.destroy(); vivos.delete(r); } else r.write(': pulso\n\n'); }, 20000).unref();
   const ota = crearOta(ctl, { error, emitir }), contenido = crearContenido(ctl, { error, emitir }), fallos = crearFallos(ctl, { error, emitir, ota });
   const registros = reservado && path.join(reservado, 'logs'), herramientas = crearHerramientas(ctl, { error, emitir, ota, contenido, fallos, registros });
-  const juego = crearJuego(ctl, { error, emitir, limitar, cuerpo, puente });
+  const discord = crearDiscord(ctl, { error }), juego = crearJuego(ctl, { error, emitir, limitar, cuerpo, puente, avisos: discord.avisar });
   const terminal = crearTerminal(ctl, { error, herramientas }), mcp = crearMcp(ctl, { error, herramientas });
   const admins = crearAdmins(ctl, { verificarDueno, error, cerrada: f => { terminal.olvidar(f); cerrada(f); } });
 
@@ -54,13 +55,14 @@ export function crearControl({ datos, reservado, Fallo, limitar, cuerpo, permiti
     yo: ['lectura', (b, yo) => ({ usuario: yo.usuario, rol: yo.rol, permisos: yo.permisos, vps: boveda.ficha(claveVps(yo.usuario)), claude: boveda.ficha('anthropic'), firma: ctl.publica })],
     admins: ['admins', () => ({ lista: admins.lista(), roles: ROLES, vps: boveda.fichas('vps:').map(v => v.clave.slice(4)) })],
     'admin-crear': ['admins', admins.crear], 'admin-cambiar': ['admins', admins.cambiar], 'admin-probar': ['admins', admins.probar],
-    'admin-eliminar': ['admins', (b, yo) => { const r = admins.eliminar(b, yo); boveda.borrar(claveVps(r.usuario)); return r; }], ...juego.OPS,
+    'admin-eliminar': ['admins', (b, yo) => { const r = admins.eliminar(b, yo); boveda.borrar(claveVps(r.usuario)); return r; }], ...juego.OPS, ...discord.OPS,
     auditoria: ['lectura', b => ({ filas: q("SELECT id,fecha,quien,accion,objeto,detalle FROM auditoria WHERE (?='' OR instr(lower(quien||' '||accion||' '||objeto||' '||detalle),lower(?))) AND (? = 0 OR id<?) ORDER BY id DESC LIMIT 100").all(String(b.buscar ?? ''), String(b.buscar ?? ''), Number(b.antes) || 0, Number(b.antes) || 0), intacta: b.comprobar ? ctl.auditoriaIntacta() : undefined })],
     'vps-guardar': ['secretos', guardarVps], 'vps-probar': ['lectura', (b, yo) => probarVps(claveVps(yo.usuario))],
     'vps-revocar': ['secretos', (b, yo) => { const u = String(b.usuario_panel ?? yo.usuario); if (!boveda.borrar(claveVps(u))) error(404, 'No hay ninguna VPS vinculada.'); auditar(yo.usuario, 'vps-revocar', u); return { ok: true }; }],
     'claude-guardar': ['secretos', (b, yo) => { const k = String(b.clave ?? '').trim(); if (!/^sk-ant-[\w-]{20,}$/.test(k)) error(400, 'No parece una clave de la API de Claude.'); boveda.guardar('anthropic', k, { final: k.slice(-4) }); auditar(yo.usuario, 'claude-vincular'); return boveda.ficha('anthropic'); }],
     'claude-revocar': ['secretos', (b, yo) => { boveda.borrar('anthropic'); auditar(yo.usuario, 'claude-revocar'); return { ok: true }; }],
     versiones: ['lectura', () => ({ lista: ota.lista(), firma: ctl.publica })], 'version-subir': ['ota', ota.subir], 'version-preparar': ['ota', ota.preparar], 'version-publicar': ['ota', ota.publicar], 'version-desplegar': ['ota', ota.desplegar], 'version-revertir': ['ota', ota.revertir],
+    pantalla: ['lectura', () => ota.pantalla()], 'pantalla-guardar': ['ota', ota.guardarPantalla], 'pantalla-imagen': ['ota', contenido.animada],
     imagen: ['contenido', contenido.imagen], contenido: ['lectura', () => contenido.lista()], 'contenido-guardar': ['contenido', contenido.guardar],
     fallos: ['lectura', b => ({ fallos: fallos.lista(b), arreglos: fallos.arreglos(), limites: fallos.limites(), ...fallos.resumen() })], fallo: ['lectura', b => fallos.uno(String(b.huella))], 'fallo-estado': ['fallos', fallos.cambiar],
     'arreglo-proponer': ['fallos', fallos.proponer], 'arreglo-aplicar': ['ota', fallos.aplicar], 'arreglo-comprobar': ['fallos', fallos.comprobar], cortacircuitos: ['ota', fallos.ajustarLimites],
@@ -73,7 +75,7 @@ export function crearControl({ datos, reservado, Fallo, limitar, cuerpo, permiti
   /* ---------------- rutas públicas ---------------- */
   const equipoDe = v => /^[\w-]{16,64}$/.test(v ?? '') ? sha(v).slice(0, 24) : null, VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
   async function publico(req, res, ip) {
-    const url = new URL(req.url, 'http://x'), p = url.pathname; if (!/^\/v1\/(ota|contenido|vivo|fallos|mcp|live|codes|report)(\/|$)/.test(p)) return false;
+    const url = new URL(req.url, 'http://x'), p = url.pathname; if (!/^\/v1\/(ota|contenido|vivo|fallos|mcp|live|codes|report|appeal)(\/|$)/.test(p)) return false;
     const o = req.headers.origin, h = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Origin', 'X-Content-Type-Options': 'nosniff' };
     if (permitidos.has(o)) Object.assign(h, { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'authorization, content-type', 'Access-Control-Max-Age': '3600' });
     const json = (s, v) => { res.writeHead(s, h).end(v === null ? undefined : JSON.stringify(v)); return true; };
@@ -83,10 +85,10 @@ export function crearControl({ datos, reservado, Fallo, limitar, cuerpo, permiti
       const archivo = /^\/v1\/(ota\/trozo|contenido\/imagen)\/([0-9a-f]{64})$/.exec(p);
       if (get && archivo) {
         limitar('archivo|' + ip, 3000); if (!almacen.tiene(archivo[2])) error(404, 'No existe.');
-        const esImagen = archivo[1] !== 'ota/trozo';
-        if (esImagen) { const c = Buffer.alloc(12), f = fs.openSync(almacen.ruta(archivo[2]), 'r'); try { fs.readSync(f, c, 0, 12, 0); } finally { fs.closeSync(f); } if (c.toString('latin1', 8, 12) !== 'WEBP') error(404, 'No existe.'); }
+        const esImagen = archivo[1] !== 'ota/trozo'; let mime = 'application/octet-stream';
+        if (esImagen) { const c = Buffer.alloc(12), f = fs.openSync(almacen.ruta(archivo[2]), 'r'); try { fs.readSync(f, c, 0, 12, 0); } finally { fs.closeSync(f); } mime = c.toString('latin1', 8, 12) === 'WEBP' ? 'image/webp' : /^GIF8[79]a/.test(c.toString('latin1', 0, 6)) ? 'image/gif' : error(404, 'No existe.'); }
         const f = almacen.ruta(archivo[2]);
-        res.writeHead(200, { ...h, 'Content-Type': esImagen ? 'image/webp' : 'application/octet-stream', 'Content-Length': fs.statSync(f).size, 'Cache-Control': 'public, max-age=31536000, immutable', 'Cross-Origin-Resource-Policy': 'cross-origin' }); pipeline(fs.createReadStream(f), res, () => {}); return true;
+        res.writeHead(200, { ...h, 'Content-Type': mime, 'Content-Length': fs.statSync(f).size, 'Cache-Control': 'public, max-age=31536000, immutable', 'Cross-Origin-Resource-Policy': 'cross-origin' }); pipeline(fs.createReadStream(f), res, () => {}); return true;
       }
       if (get && p === '/v1/ota/manifiesto') {
         limitar('ota|' + ip, 60); const version = url.searchParams.get('version') ?? '', equipo = equipoDe(url.searchParams.get('equipo'));

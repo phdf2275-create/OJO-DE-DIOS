@@ -1,0 +1,8 @@
+{
+  "nota": "Lo que el juego puede dar por jugar. Con «Sólo el servidor suma monedas y artículos» encendido, lo que pase de aquí se retira. Si cambias premios en el juego, cambia también estos topes.",
+  "bienvenida": { "activa": true, "oro": 500, "diamantes": 0, "articulo": null, "titulo": "Bienvenido a la Temporada 0", "dias": 30 },
+  "porPartida": { "oro": 200, "armas": 3 },
+  "porDia": { "oro": 30000, "diamantes": 800, "articulos": 20 },
+  "partidasPorHora": 20,
+  "tasa": 10
+}

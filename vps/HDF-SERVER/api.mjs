@@ -215,6 +215,14 @@ export function crearApi(db, { origenes = '', cabeceraIp = '', carpetaCopias = p
       });
       return entrar(c, code);
     },
+    /** Una cuenta suspendida no puede entrar: apela con su correo y su contraseña. */
+    'POST /v1/auth/appeal': async ({ b }) => ojo.apelar(await comprobar(b.email, texto(b.password), 'clave_hash', 'Correo o contraseña incorrectos.'), b.text),
+    /** Busca jugadores por el principio de su nombre o por su ID completo. Sólo datos que ya se ven en la clasificación. */
+    'GET /v1/players': ({ url, req }) => {
+      const yo = sesion(req), t = (url.searchParams.get('name') ?? '').trim().slice(0, 24); limitar('buscar|' + yo.id, 30); if ([...t].length < 2) throw new Fallo(400, 'Escribe al menos 2 letras.');
+      return { players: q(`SELECT c.nombre AS name, c.id_publico AS publicId, g.rango AS tier, g.division AS div, g.nivel AS level FROM cuentas c LEFT JOIN guardados g ON g.cuenta=c.id
+        WHERE c.id<>?1 AND (c.id_publico=upper(?2) OR lower(substr(c.nombre,1,length(?2)))=lower(?2)) ORDER BY length(c.nombre), c.nombre LIMIT 20`).all(yo.id, t) };
+    },
     'POST /v1/auth/logout': ({ req }) => { q('DELETE FROM sesiones WHERE token_hash=?').run(sesion(req, true).token_hash); return { ok: true }; },
     'GET /v1/leaderboard': ({ url }) => {
       const col = { points: 'puntos', wins: 'victorias', kills: 'kills', damage: 'dano' }[url.searchParams.get('by') ?? 'points'];

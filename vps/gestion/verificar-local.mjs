@@ -27,6 +27,7 @@ function comprobar(eventos){
 try{
   await comprobar(false);
   await comprobar(true);
+  await new Promise((ok,no)=>http.get({host:'127.0.0.1',port:8080,path:'/health',headers:{Host},agent:false,signal:AbortSignal.timeout(5000)},r=>{r.resume();r.statusCode===200?ok():no(Error('La salud del panel responde HTTP '+r.statusCode));}).on('error',no));
   await probarOrigen('http://127.0.0.1:8080/',true);
   console.log('OK  Ojo de Dios en la VPS. Las consultas y los eventos exigen sesión.');
 }catch(e){console.error('No se pudo comprobar Ojo de Dios en la VPS. '+e.message);process.exitCode=1;}

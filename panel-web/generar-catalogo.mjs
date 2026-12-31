@@ -9,7 +9,7 @@ const AQUI = dirname(fileURLToPath(import.meta.url)), RAIZ = resolve(process.arg
 if (!existsSync(join(RAIZ, 'game/cosmetics/themes.js'))) throw Error('Indica la carpeta «frontend» del juego completo: este repositorio sólo guarda una parte.');
 const SUST = {
   'emote-moves': 'export const MOVES={},MOVE_DEFAULT={dur:1,key:0};',
-  'live.js': 'export const onLive=()=>{},priceOf=(k,b)=>b,currencyOf=(k,b)=>b,isHidden=()=>false,isOff=()=>false,skinOff=()=>false,cut=()=>false,tune=(k,b)=>b;',
+  'live.js': 'export const onLive=()=>{},priceOf=(k,b)=>b,currencyOf=(k,b)=>b,isHidden=()=>false,isOff=()=>false,skinOff=()=>false,cut=()=>false,tune=(k,b)=>b,rule=(k,b)=>b,mapsOn=l=>[...l],mapOff=()=>false,shopOff=()=>null,cfg=()=>({}),roomCap=()=>32,section=()=>true;',
 };
 const entrada = `
 import { ARMORY, ARMORY_CATS, ARMORY_SKINS, HDF_PACKS, STOCK_PRICES, WEAPONS } from './game/weapons/weapon-catalog.js';
@@ -19,6 +19,10 @@ import { EMOTES, DEATH_FX, STOCK_EXPRESSIONS } from './game/cosmetics/expression
 import { QUEUES, MAP_POOL, STOCK_CHEST, STOCK_CHANCE } from './game/match/match-rules';
 import { GAME_MAPS, TRAINING_MAP, MAP_VARIANT, mapFile } from './game/maps/map-catalog';
 import { THEMES, RARITY } from './game/cosmetics/themes.js';
+import { SECCIONES, MAPAS } from './game/live/secciones.js';
+import * as EVO from './game/weapons/evolutions.js';
+import { UP_COST } from './game/weapons/attachments.js';
+export { UP_COST, SECCIONES, MAPAS, EVO };
 export { WEAPONS, WORKSHOP, specOf, modKey, STOCK_CHEST, STOCK_CHANCE, GAME_MAPS, TRAINING_MAP, MAP_VARIANT, mapFile, THEMES, RARITY, ARMORY, ARMORY_CATS, ARMORY_SKINS, HDF_PACKS, STOCK_PRICES, FINISHES, CORE_SKINS, STOCK_PAINTS, stockOf, EMOTES, DEATH_FX, STOCK_EXPRESSIONS, QUEUES, MAP_POOL };`;
 const tmp = join(tmpdir(), `hdf-cat-${process.pid}.mjs`);
 await build({ stdin: { contents: entrada, resolveDir: RAIZ, loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', outfile: tmp, logLevel: 'error',
@@ -28,11 +32,11 @@ const RAR = { C: 0, R: 1, E: 2, L: 3, S: 4 }, RAR2 = { comun: 0, raro: 1, epico:
 const cur = p => ({ precio: p.hdf || p.gold || 0, moneda: p.hdf ? 'diam' : 'oro' });
 const M3 = { melee: 'Cuerpo a cuerpo', pistola: 'Pistola', escopeta: 'Escopeta', subfusil: 'Subfusil', rifle: 'Rifle', franco: 'Francotirador', explosivo: 'Lanzador', secreta: 'Cuerpo a cuerpo' };
 const N3 = { 'Telera de pan': ['Francotirador', 'Telera'], 'Salami Indubeca': ['Pistola', 'Salami'], 'Machete táctico': ['Cuerpo a cuerpo', 'Machete'], 'Lanzagranadas de tambor': ['Lanzador', 'Racimo'] };
-const items = [];
+const items = [], CORE = C.CORE_SKINS ?? Object.keys(C.FINISHES), PINTURAS = C.STOCK_PAINTS ?? {};   // desde la 0.13 el Taller sólo usa los acabados del juego
 for (const w of C.ARMORY) { const s = C.stockOf(w.id), [c3, n3] = N3[w.name] || [M3[w.cat], w.name];
   items.push({ id: 'w:' + w.id, n: w.n, tipo: 'arma', nombre: w.name, cat: C.ARMORY_CATS[w.cat], cat3: c3, nombre3: n3, rareza: RAR[w.rar], moneda: 'diam', precio: C.STOCK_PRICES.weapons[w.id], melee: M3[w.cat] === 'Cuerpo a cuerpo', s: { dano: r(s.dano, 1), rpm: r(s.rpm), carg: s.carg, rec: r(s.rec, 2), caida: r(s.caida), cab: r(s.cab, 1) } }); }
-C.ARMORY_SKINS.forEach(([k, n], i) => i && items.push({ id: 's:' + k, n: i, tipo: 'acabado', skin: k, nombre: 'Apariencia ' + n, cat: 'Apariencia de arma', rareza: i === 1 ? 1 : 2, moneda: 'oro', precio: C.STOCK_PRICES.skins[i], desc: 'Se compra para cada arma por separado' }));
-Object.keys(C.FINISHES).filter(k => !C.CORE_SKINS.includes(k)).forEach((k, i) => items.push({ id: 'f:' + k, n: i + 1, tipo: 'pintura', color: C.FINISHES[k][2], nombre: 'Pintura ' + C.FINISHES[k][0], cat: 'Pintura del Taller', rareza: 1, moneda: 'oro', precio: C.STOCK_PAINTS[k] }));
+C.ARMORY_SKINS.forEach(([k, n], i) => i && items.push({ id: 's:' + k, n: i, tipo: 'acabado', skin: k, nombre: 'Apariencia ' + n, cat: 'Apariencia de arma', rareza: i === 1 ? 1 : 2, moneda: 'diam', precio: C.STOCK_PRICES.skins[i], desc: 'Se compra para cada arma por separado' }));
+Object.keys(C.FINISHES).filter(k => !CORE.includes(k)).forEach((k, i) => items.push({ id: 'f:' + k, n: i + 1, tipo: 'pintura', color: C.FINISHES[k][2], nombre: 'Pintura ' + C.FINISHES[k][0], cat: 'Pintura del Taller', rareza: 1, moneda: 'oro', precio: PINTURAS[k] }));
 C.EMOTES.forEach((e, i) => items.push({ id: 'e:' + e.id, n: i + 1, tipo: 'emote', nombre: 'Emote ' + e.name, cat: 'Emote', desc: e.desc, rareza: RAR2[e.rarity], ...cur(C.STOCK_EXPRESSIONS[e.id]) }));
 C.DEATH_FX.forEach((e, i) => items.push({ id: 'x:' + e.id, n: i + 1, tipo: 'efecto', nombre: 'Efecto ' + e.name, cat: 'Efecto de muerte', desc: e.desc, rareza: RAR2[e.rarity], ...cur(C.STOCK_EXPRESSIONS[e.id]) }));
 for (const [i, t] of C.THEMES.entries()) { const p = C.RARITY[t.rarity]; items.push({ id: 't:' + t.id, n: i + 1, tipo: 'traje', nombre: 'Traje ' + t.name, cat: 'Traje', rareza: RAR2[t.rarity], precio: p.price, moneda: p.cur === 'hdf' ? 'diam' : 'oro', col: [t.c.base, t.c.dark, t.c.glow ?? t.c.accent] }); }
@@ -41,7 +45,13 @@ const FAM = { ...C.ARMORY_CATS, gun: 'Armas de fuego' }, piezas = new Map();
 for (const w of C.WORKSHOP) { const s = C.specOf(w.id); for (const x of s.slots) for (const o of x.opts) if (o.id !== 'serie') { const id = 'm:' + C.modKey(s, x.id, o.id), p = piezas.get(id); if (p) p.armas.push(w.name); else piezas.set(id, { id, tipo: 'pieza', nombre: o.name ?? o.n ?? o.label ?? o.id, cat: x.label, fam: FAM[s.fam] ?? w.name, rareza: 0, moneda: 'oro', precio: o.base, armas: [w.name] }); } }
 items.push(...[...piezas.values()].map(({ armas, ...p }, i) => ({ ...p, n: i + 1, desc: `Pieza del Taller para ${armas.length > 3 ? p.fam.toLowerCase() + ` (${armas.length} armas)` : armas.join(', ')}` })));
 const cat = { items, cats: C.ARMORY_CATS, cofre: { prob: Math.round(C.STOCK_CHANCE * 100), r: ['C', 'R', 'E', 'L'].map(k => Math.round(C.STOCK_CHEST[k] * 100)) }, paquetes: C.HDF_PACKS.map((p, i) => ({ id: p.id, n: i + 1, d: p.hdf + p.bonus, u: C.STOCK_PRICES.packs[i] })), tasa: C.STOCK_PRICES.rate, mapas: [...C.MAP_POOL], colas: Object.values(C.QUEUES).map(q => ({ id: q.queue, formato: q.format, max: q.maxPlayers, clasif: q.ranked, mapas: q.mapPool })) };
+/* Pantallas, pestañas y botones que se pueden apagar, y los mapas. */
+cat.secciones = C.SECCIONES.map(s => ({ id: s.id, nombre: s.nombre, ...(s.fija ? { fija: true } : {}), hijas: s.hijas.map(h => ({ id: h.id, nombre: h.nombre })) })); cat.lugares = C.MAPAS;
+/* Evolutivas y cofre: no son artículos del inventario, se venden aparte. */
+cat.evolutivas = C.ARMORY.flatMap(w => C.EVO.disenosDe(w.id).map(d => ({ id: `v:${w.id}:${d}`, nombre: `${w.name} · ${C.EVO.DISENOS[d].nombre ?? C.EVO.DISENOS[d].name ?? d}`, precio: C.EVO.precioEvo(w.id, d) }))); cat.cofreEvo = C.EVO.COFRE.base;
 writeFileSync(join(AQUI, 'catalogo.json'), JSON.stringify(cat));
+/* Precios de serie para la economía estricta del servidor. */
+const servidor = join(AQUI, '..', 'vps/HDF-SERVER/control'); if (existsSync(servidor)) writeFileSync(join(servidor, 'precios.json'), JSON.stringify({ items: Object.fromEntries(items.filter(x => x.precio > 0).map(x => [x.id, [x.moneda === 'diam' ? 'diamantes' : 'oro', x.precio]]).concat(cat.evolutivas.map(x => [x.id, ['diamantes', x.precio]]))), piezas: C.UP_COST, evolutivas: C.EVO.DIAMANTES }));
 console.log(items.length + ' artículos', Object.entries(Object.groupBy(items, x => x.tipo)).map(([k, l]) => k + ' ' + l.length).join(', '));
 /* Planos: cada caja de colisión como [x, z, ancho, fondo, base, altura] en decímetros, con la esquina del mapa en 0,0. */
 const planos = {};

@@ -4,11 +4,16 @@
 // El perfil lo guarda el juego de cada jugador. Por eso los saldos y artículos no se escriben aquí: se mandan como envíos que el juego
 // aplica una sola vez, y quedan entregados cuando el guardado del jugador dice que ya los tiene.
 import { azar } from './base.mjs';
+import { PREMIOS, mejoras, revisar as revisarEconomia } from './economia.mjs';
 
 export const DIA = 86_400_000;
 const EN_LINEA = 90_000, PARTIDA_IDA = 30_000, MIRANDO = 12_000, CUADROS = [120, 9000], MAX_DIAM = 5000, MAX_ORO = 1_000_000;
 /** Permiso que pide cada parte de la configuración en vivo. */
-export const PERMISO_SECCION = { arma: 'ajustes', f: 'ajustes', o: 'ajustes', prueba: 'ajustes', items: 'contenido', eco: 'contenido', eventos: 'contenido', aviso: 'contenido', corte: 'emergencia', itemCrash: 'emergencia', colas: 'emergencia', mant: 'infra' };
+export const PERMISO_SECCION = { arma: 'ajustes', f: 'ajustes', o: 'ajustes', prueba: 'ajustes', items: 'contenido', eco: 'contenido', eventos: 'contenido', aviso: 'contenido', corte: 'emergencia', itemCrash: 'emergencia', colas: 'emergencia', mant: 'infra', secciones: 'emergencia', mapas: 'emergencia', reglas: 'ajustes' };
+/** Mapas que conoce el juego (frontend/game/live/secciones.js). */
+export const MAPAS = ['estacion-07', 'fortaleza-del-canon', 'metropolis-en-ruinas', 'mina-de-cristal', 'arena-palacio', 'campo-dunas'];
+/** Sin estas pantallas no se podría jugar: se apagan sus partes, no ellas. */
+const FIJAS = new Set(['login', 'partida']);
 /** Lo que todo jugador lleva de serie: si se desactivara, el juego no tendría con qué sustituirlo. */
 export const SIEMPRE = new Set(['w:w1', 'w:w9', 'w:w21', 'w:Frag', 't:tactico', 's:normal', 'e:em_saludo', 'x:dx_voxel']);
 const ORDENES = ['congelar', 'congelar-jugador', 'curar', 'quitar', 'fin', 'empate', 'reiniciar', 'anuncio', 'regla', 'bot'];
@@ -33,6 +38,9 @@ CREATE TABLE IF NOT EXISTS actividad (dia INTEGER NOT NULL, cuenta TEXT NOT NULL
 CREATE TABLE IF NOT EXISTS dias (dia INTEGER PRIMARY KEY, partidas INTEGER NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS armas (arma TEXT PRIMARY KEY, usos INTEGER NOT NULL, victorias INTEGER NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS pulsos (fecha INTEGER PRIMARY KEY, conectados INTEGER NOT NULL, partidas INTEGER NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS apelaciones (id INTEGER PRIMARY KEY, sancion INTEGER NOT NULL UNIQUE, cuenta TEXT NOT NULL, fecha INTEGER NOT NULL, texto TEXT NOT NULL, estado TEXT NOT NULL DEFAULT 'abierta', respuesta TEXT NOT NULL DEFAULT '', por TEXT, resuelta INTEGER) STRICT;
+CREATE TABLE IF NOT EXISTS bienvenidas (cuenta TEXT PRIMARY KEY, fecha INTEGER NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS ganado (cuenta TEXT NOT NULL, dia INTEGER NOT NULL, oro INTEGER NOT NULL DEFAULT 0, diamantes INTEGER NOT NULL DEFAULT 0, articulos INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (cuenta,dia)) STRICT;
 CREATE TABLE IF NOT EXISTS senales (id INTEGER PRIMARY KEY, cuenta TEXT NOT NULL, fecha INTEGER NOT NULL, tiros INTEGER NOT NULL, aciertos INTEGER NOT NULL, cabezas INTEGER NOT NULL, reaccion INTEGER, muestras INTEGER NOT NULL, vmax REAL NOT NULL, riesgo INTEGER NOT NULL) STRICT;
 CREATE INDEX IF NOT EXISTS senales_cuenta ON senales (cuenta,fecha);`;
 
@@ -65,7 +73,7 @@ function propiedad(doc) {
   if (esObj(p.armory?.skins)) for (const [w, l] of Object.entries(p.armory.skins)) poner(`s:${w}:`, l); return r;
 }
 
-export function crearJuego(ctl, { error, emitir, limitar, cuerpo, puente }) {
+export function crearJuego(ctl, { error, emitir, limitar, cuerpo, puente, avisos }) {
   const { db, q, tx, auditar } = ctl, { q: j, sesion, filtro, ids, presentes, guardar, copias, red } = puente; db.exec(ESQUEMA);
   const partidas = new Map(); let config = null;
   const cfg = () => config ??= (r => ({ rev: r.rev, doc: JSON.parse(r.doc) }))(q('SELECT rev,doc FROM vivo WHERE id=1').get());
@@ -73,7 +81,7 @@ export function crearJuego(ctl, { error, emitir, limitar, cuerpo, puente }) {
   const cuentaDe = b => (typeof b.uid === 'string' && b.uid.length <= 32 && j(`SELECT c.id,c.nombre,c.id_publico AS pid FROM cuentas c WHERE ${filtro} AND c.id=?`).get(ids, b.uid)) || error(404, 'Esa cuenta ya no existe.');
   const nombres = () => new Map(j('SELECT id,nombre,id_publico AS pid FROM cuentas').all().map(c => [c.id, c]));
   const motivo = b => { const m = limpiar(b.motivo, 240); if ([...m].length < 4) error(400, 'Escribe un motivo de al menos 4 caracteres.'); return m; };
-  const articulo = v => v === undefined || v === null || v === '' ? null : typeof v === 'string' && v.length <= 60 && /^[wtexsmf]:[\w:.-]+$/.test(v) ? v : error(400, 'Artículo no válido.');
+  const articulo = v => v === undefined || v === null || v === '' ? null : typeof v === 'string' && v.length <= 60 && /^[wtexsmfcv]:[\w:.-]+$/.test(v) ? v : error(400, 'Artículo no válido.');
   const avisarJuego = () => emitir({ tipo: 'envio' });
   const alPanel = tipo => emitir({ tipo }, true);
 
@@ -93,18 +101,35 @@ export function crearJuego(ctl, { error, emitir, limitar, cuerpo, puente }) {
   function publicar(b, yo) {
     const c = b.cambios; if (!esObj(c) || !Object.keys(c).length) error(400, 'No hay cambios.'); revisar(c);
     for (const k of Object.keys(c)) { if (!Object.hasOwn(PERMISO_SECCION, k)) error(400, 'Sección desconocida.'); if (!yo.permisos.includes(PERMISO_SECCION[k])) error(403, 'Tu rol no permite esta acción.'); }
-    for (const [k, v] of Object.entries(esObj(c.items) ? c.items : {})) { if (!articulo(k)) error(400, 'Artículo no válido.'); if (v?.activo === false && SIEMPRE.has(k)) error(400, 'Ese artículo es el de serie: el juego lo necesita para todos los jugadores.'); if (v?.precio != null && !(Number.isInteger(v.precio) && v.precio >= 0 && v.precio <= MAX_ORO)) error(400, 'Precio no válido.'); }
+    for (const [k, v] of Object.entries(esObj(c.items) ? c.items : {})) { if (k !== 'cofre' && !articulo(k)) error(400, 'Artículo no válido.'); if (v?.activo === false && SIEMPRE.has(k)) error(400, 'Ese artículo es el de serie: el juego lo necesita para todos los jugadores.'); if (v?.precio != null && !(Number.isInteger(v.precio) && v.precio >= 0 && v.precio <= MAX_ORO)) error(400, 'Precio no válido.'); }
     if (typeof c.itemCrash === 'string' && SIEMPRE.has(c.itemCrash)) error(400, 'Ese artículo es el de serie: no se puede bloquear.');
     if (c.eventos !== undefined && c.eventos !== null && !(Array.isArray(c.eventos) && c.eventos.every(e => esObj(e) && Number.isSafeInteger(e.id) && Number.isSafeInteger(e.ini) && Number.isSafeInteger(e.fin) && e.ini < e.fin && ['XP', 'Tienda', 'Torneo'].includes(e.tipo) && limpiar(e.nombre, 60)))) error(400, 'Revisa el nombre, el tipo y las fechas del evento.');
+    if (c.secciones != null) { if (!esObj(c.secciones)) error(400, 'Secciones no válidas.'); for (const [k, v] of Object.entries(c.secciones)) { if (!/^[a-z][\w-]*(\.[\w-]+)?$/.test(k) || !(v === null || typeof v === 'boolean')) error(400, 'Sección del juego no válida.'); if (v === false && FIJAS.has(k)) error(400, 'Esa pantalla no se puede apagar entera: apaga sus partes o usa el mantenimiento.'); } }
+    if (c.mapas != null) {
+      if (!esObj(c.mapas) || Object.entries(c.mapas).some(([k, v]) => !MAPAS.includes(k) || !(v === null || typeof v === 'boolean'))) error(400, 'Mapa no válido.');
+      const m = mezclar(cfg().doc.mapas, c.mapas); if (MAPAS.filter(k => k !== 'campo-dunas').every(k => m[k] === false)) error(400, 'Deja al menos un mapa de partida encendido.');
+    }
+    if (c.reglas != null) {
+      const v = c.reglas, b = v?.bienvenida; if (!esObj(v) || Object.keys(v).some(k => !['accesorios', 'estricta', 'sala', 'bienvenida'].includes(k))) error(400, 'Regla desconocida.');
+      if (v.accesorios != null && !['todos', 'hierro', 'ninguno'].includes(v.accesorios)) error(400, 'Elige qué accesorios se permiten.'); if (v.estricta != null && typeof v.estricta !== 'boolean') error(400, 'Valor no válido.');
+      if (v.sala != null && !(Number.isInteger(v.sala) && v.sala >= 16 && v.sala <= 32)) error(400, 'Las salas admiten de 16 a 32 conexiones.');
+      if (b != null && !(esObj(b) && (b.oro == null || (Number.isInteger(b.oro) && b.oro >= 0 && b.oro <= 100_000)) && (b.diamantes == null || (Number.isInteger(b.diamantes) && b.diamantes >= 0 && b.diamantes <= MAX_DIAM)) && (b.articulo == null || articulo(b.articulo)))) error(400, 'Revisa el regalo de bienvenida.');
+    }
+    if (c.eco?.tasa != null && !(Number.isInteger(c.eco.tasa) && c.eco.tasa >= 1 && c.eco.tasa <= 1000)) error(400, 'El oro por diamante va de 1 a 1.000.');
     if (esObj(c.mant) && !(Number.isSafeInteger(c.mant.t) && Number.isInteger(c.mant.min) && c.mant.min >= 1 && c.mant.min <= 1440)) error(400, 'Revisa la hora y la duración del mantenimiento.');
     if (esObj(c.aviso) && !limpiar(c.aviso.txt, 200)) error(400, 'Escribe el anuncio.');
     const nota = limpiar(b.nota, 200) || 'Cambió ' + Object.keys(c).join(', '), r = ponerConfig(mezclar(cfg().doc, c), yo, nota);
-    auditar(yo.usuario, 'config-publicar', nota, { motivo: limpiar(b.motivo, 240) || undefined, cambios: c }); return r;
+    auditar(yo.usuario, 'config-publicar', nota, { motivo: limpiar(b.motivo, 240) || undefined, cambios: c });
+    if (c.reglas !== undefined || c.mant !== undefined) ajustarRelay(); if (esObj(c.mant)) avisos?.('mantenimiento', `Mantenimiento programado: ${c.mant.min} minutos.`); if (esObj(c.aviso)) avisos?.('aviso', limpiar(c.aviso.txt, 200)); return r;
   }
+  /** Lo que el servidor de salas tiene que saber: aforo y si se admiten partidas nuevas. */
+  function ajustesRelay() { const d = cfg().doc, m = d.mant, t = Date.now(); return { sala: d.reglas?.sala ?? 32, mant: !!m && t >= m.t && t < m.t + m.min * 60_000 }; }
+  const ajustarRelay = () => red({ hacer: 'ajustes', ...ajustesRelay() });
+  const estricta = () => cfg().doc.reglas?.estricta === true;
   function volver(b, yo) {
     const x = q('SELECT doc FROM vivo_historial WHERE rev=?').get(entero(b.rev)) ?? error(404, 'Esa versión ya no se guarda.');
     for (const p of new Set(Object.values(PERMISO_SECCION))) if (!yo.permisos.includes(p)) error(403, 'Tu rol no permite esta acción.');
-    const r = ponerConfig(JSON.parse(x.doc), yo, `Volvió a la configuración ${b.rev}`); auditar(yo.usuario, 'config-volver', String(b.rev)); return r;
+    const r = ponerConfig(JSON.parse(x.doc), yo, `Volvió a la configuración ${b.rev}`); auditar(yo.usuario, 'config-volver', String(b.rev)); ajustarRelay(); return r;
   }
 
   /* ---------------- envíos: saldos y artículos ---------------- */
@@ -156,6 +181,19 @@ export function crearJuego(ctl, { error, emitir, limitar, cuerpo, puente }) {
   /* ---------------- libro de movimientos ---------------- */
   const anotar = (c, tipo, d, o, objetos, estado) => q('INSERT INTO libro (cuenta,fecha,tipo,diamantes,oro,objetos,estado) VALUES (?,?,?,?,?,?,?)').run(c, Date.now(), tipo, d, o, JSON.stringify(objetos), estado);
   const entregados = (cuenta, doc) => { const l = doc?.profile?.data?.ojo; return Array.isArray(l) && l.length ? q("UPDATE envios SET estado='entregado',hecho=? WHERE cuenta=? AND estado='pendiente' AND id IN (SELECT value FROM json_each(?)) RETURNING diamantes,oro,dar").all(Date.now(), cuenta, JSON.stringify(l.filter(Number.isSafeInteger))) : []; };
+  /** Economía estricta: lo que no cuadra se retira con una orden, que el juego aplica una sola vez. */
+  function cuadrar(cuenta, d, o, nuevos, antes, despues, t) {
+    const dia = Math.floor(t / DIA), hoy = q('SELECT oro,diamantes,articulos FROM ganado WHERE cuenta=? AND dia=?').get(cuenta, dia) ?? { oro: 0, diamantes: 0, articulos: 0 };
+    const ts = x => (Array.isArray(x?.matches?.data) ? x.matches.data : []).map(m => m?.ts).filter(Number.isSafeInteger), ult = Math.max(0, ...ts(antes)), partidas = ts(despues).filter(x => x > ult && x <= t + 60_000).length;
+    const pagar = mejoras(antes?.profile?.data, despues?.profile?.data, cfg().doc); d += pagar.diamantes; o += pagar.oro;
+    const r = revisarEconomia({ d, o, nuevos, partidas, hoy, cfg: cfg().doc }), g = r.gana;
+    q('INSERT INTO ganado VALUES (?1,?2,?3,?4,?5) ON CONFLICT(cuenta,dia) DO UPDATE SET oro=oro+?3,diamantes=diamantes+?4,articulos=articulos+?5').run(cuenta, dia, g.oro, g.diamantes, g.articulos); if (!r.sobra) return;
+    const lote = 'estricta', titulo = 'Corrección del servidor', s = r.sobra;
+    // Si ya tiene correcciones sin aplicar desde hace rato, el juego de esa cuenta no obedece: se bloquea su economía y se avisa.
+    const viejas = q("SELECT count(*) n FROM envios WHERE cuenta=? AND lote='estricta' AND estado='pendiente' AND fecha<?").get(cuenta, t - 600_000).n;
+    if (s.oro || s.diamantes) dar([cuenta], { lote, titulo, oro: -s.oro, diamantes: -s.diamantes }); for (const x of s.quitar) if (!SIEMPRE.has(x)) dar([cuenta], { lote, titulo, quitar: x });
+    if (viejas) ficha(cuenta, 'bloqueada', 1); auditar('sistema', viejas ? 'economia-bloqueada' : 'economia-corregida', cuenta, s); avisarJuego(); alPanel('moderacion');
+  }
   /** Compara el guardado anterior con el nuevo y anota lo que cambió: saldos, artículos, partidas y armas usadas. */
   function seguir(cuenta, antes, despues, origen) {
     tx(() => {
@@ -166,11 +204,14 @@ export function crearJuego(ctl, { error, emitir, limitar, cuerpo, puente }) {
       if (ed || eo || dado.length) anotar(cuenta, 'envio', ed, eo, dado, 'completada');
       if (a && z && [a.coins, a.gold, z.coins, z.gold].every(Number.isFinite)) {
         const tenia = propiedad(antes), objetos = [...propiedad(despues)].filter(x => !tenia.has(x) && !dado.includes(x)).sort().slice(0, 60), d = Math.trunc(z.coins - a.coins) - ed, o = Math.trunc(z.gold - a.gold) - eo;
+        if (estricta() && origen !== 'restaurar' && (d || o || objetos.length || JSON.stringify([antes?.profile?.data?.armory?.mods, antes?.profile?.data?.evo]) !== JSON.stringify([despues?.profile?.data?.armory?.mods, despues?.profile?.data?.evo]))) cuadrar(cuenta, d, o, objetos, antes, despues, t);
         if (d || o || objetos.length) {
           const tipo = origen === 'restaurar' ? 'restaurado' : d < 0 && o > 0 && !objetos.length ? 'canje' : (d < 0 || o < 0) && objetos.length ? 'compra' : d < 0 || o < 0 ? 'gasto' : d > 0 ? 'diamantes' : 'premio';
           anotar(cuenta, tipo, d, o, objetos, tipo === 'diamantes' ? 'por revisar' : 'completada');   // no hay pasarela: diamantes que suben sin un envío se revisan
         }
       }
+      // Primer guardado de una cuenta: sólo puede traer lo que cabe en un día de juego.
+      if (!antes && z && estricta() && origen !== 'restaurar') cuadrar(cuenta, Math.trunc(Number(z.coins) || 0) - ed, Math.trunc(Number(z.gold) || 0) - eo, [...propiedad(despues)].filter(x => !SIEMPRE.has(x) && !dado.includes(x)), null, despues, t);
       const lista = d => Array.isArray(d?.matches?.data) ? d.matches.data.filter(m => Number.isSafeInteger(m?.ts)) : [], ultima = Math.max(0, ...lista(antes).map(m => m.ts));
       const nuevas = antes && origen !== 'restaurar' ? lista(despues).filter(m => m.ts > ultima && m.ts <= t + 60_000).slice(0, 30) : [];
       if (nuevas.length) { q('INSERT INTO dias VALUES (?1,?2) ON CONFLICT(dia) DO UPDATE SET partidas=partidas+?2').run(Math.floor(t / DIA), nuevas.length); for (const m of nuevas) if (/^w\d{1,4}$/.test(m.wid ?? '')) q('INSERT INTO armas VALUES (?1,1,?2) ON CONFLICT(arma) DO UPDATE SET usos=usos+1,victorias=victorias+?2').run(m.wid, m.win === true ? 1 : 0); }
@@ -195,11 +236,12 @@ export function crearJuego(ctl, { error, emitir, limitar, cuerpo, puente }) {
   }
 
   /* ---------------- moderación ---------------- */
-  const sancionActiva = c => q("SELECT tipo,hasta,motivo FROM sanciones WHERE cuenta=? AND levantada IS NULL AND tipo<>'aviso' AND (hasta IS NULL OR hasta>?) ORDER BY tipo='silencio', hasta IS NOT NULL, hasta DESC LIMIT 1").get(c, Date.now());
+  const sancionActiva = c => q("SELECT id,tipo,hasta,motivo FROM sanciones WHERE cuenta=? AND levantada IS NULL AND tipo<>'aviso' AND (hasta IS NULL OR hasta>?) ORDER BY tipo='silencio', hasta IS NOT NULL, hasta DESC LIMIT 1").get(c, Date.now());
   /** Corta el paso a una cuenta suspendida o expulsada, con el motivo. */
   function permitir(cuenta) {
     const s = sancionActiva(cuenta); if (!s || s.tipo === 'silencio') return; const h = s.hasta && Math.ceil((s.hasta - Date.now()) / 3_600_000);
-    error(403, { ok: false, need: 'ban', reason: s.hasta ? `Tu cuenta está suspendida (quedan ${h > 48 ? Math.ceil(h / 24) + ' días' : h + ' h'}): ${s.motivo}` : `Tu cuenta está expulsada: ${s.motivo}` });
+    const ap = q('SELECT estado,respuesta FROM apelaciones WHERE sancion=?').get(s.id);
+    error(403, { ok: false, need: 'ban', appeal: ap ? ap.estado : 'posible', answer: ap?.respuesta || undefined, reason: s.hasta ? `Tu cuenta está suspendida (quedan ${h > 48 ? Math.ceil(h / 24) + ' días' : h + ' h'}): ${s.motivo}` : `Tu cuenta está expulsada: ${s.motivo}` });
   }
   const ficha = (c, campo, v) => q(`INSERT INTO jugadores (cuenta,${campo}) VALUES (?1,?2) ON CONFLICT(cuenta) DO UPDATE SET ${campo}=?2`).run(c, v);
   function sancionar(b, yo) {
@@ -207,9 +249,23 @@ export function crearJuego(ctl, { error, emitir, limitar, cuerpo, puente }) {
     const hasta = ['silencio', 'suspension'].includes(b.tipo) ? t + dias * DIA : null; q('INSERT INTO sanciones (cuenta,fecha,tipo,hasta,motivo,por) VALUES (?,?,?,?,?,?)').run(c.id, t, b.tipo, hasta, m, yo.usuario);
     q("UPDATE reportes SET estado='resuelto' WHERE contra=? AND estado='abierto'").run(c.id);
     if (hasta === null ? b.tipo === 'expulsion' : b.tipo === 'suspension') { ficha(c.id, 'visto', 0); for (const [k, p] of partidas) if (p.uid === c.id) cerrarPartida(k); red({ hacer: 'expulsar', uid: c.id }); }
-    auditar(yo.usuario, 'sancionar', c.nombre, { cuenta: c.id, tipo: b.tipo, dias: hasta ? dias : undefined, motivo: m }); avisarJuego(); alPanel('moderacion'); return { hasta };
+    auditar(yo.usuario, 'sancionar', c.nombre, { cuenta: c.id, tipo: b.tipo, dias: hasta ? dias : undefined, motivo: m }); avisos?.('sancion', `${c.nombre} (${c.pid}): ${b.tipo}${hasta ? ` de ${dias} ${dias === 1 ? 'día' : 'días'}` : ''}. Motivo: ${m}`); avisarJuego(); alPanel('moderacion'); return { hasta };
   }
   function levantar(b, yo) { const m = motivo(b), c = cuentaDe(b); if (!q("UPDATE sanciones SET levantada=? WHERE cuenta=? AND levantada IS NULL AND tipo<>'aviso'").run(Date.now(), c.id).changes) error(400, 'Esa cuenta no tiene sanciones activas.'); auditar(yo.usuario, 'levantar', c.nombre, { cuenta: c.id, motivo: m }); avisarJuego(); alPanel('moderacion'); return { ok: true }; }
+  /** El jugador pide que se revise su sanción. Una por sanción. */
+  function apelar(c, texto) {
+    limitar('apelar|' + c.id, 5); const s = sancionActiva(c.id) ?? error(400, 'Tu cuenta no tiene ninguna sanción activa.'), t = limpiar(texto, 600); if ([...t].length < 15) error(400, 'Cuéntanos qué pasó con al menos 15 letras.');
+    if (!q('INSERT INTO apelaciones (sancion,cuenta,fecha,texto) VALUES (?,?,?,?) ON CONFLICT DO NOTHING').run(s.id, c.id, Date.now(), t).changes) error(409, 'Ya enviaste una apelación por esta sanción. Te responderemos aquí mismo.');
+    alPanel('moderacion'); avisos?.('apelacion', `${c.nombre} (${c.id_publico}) apela su sanción (${s.tipo}).`); return { ok: true, reason: 'Apelación enviada. Cuando la revisemos verás aquí la respuesta.' };
+  }
+  function apelaciones() {
+    const n = nombres(); return q("SELECT a.*,s.tipo,s.hasta,s.motivo,s.por AS sanciono,s.levantada FROM apelaciones a JOIN sanciones s ON s.id=a.sancion ORDER BY a.estado<>'abierta',a.id DESC LIMIT 200").all().map(a => ({ ...a, uid: a.cuenta, nombre: n.get(a.cuenta)?.nombre ?? 'Cuenta borrada', pid: n.get(a.cuenta)?.pid }));
+  }
+  function decidirApelacion(b, yo) {
+    const m = motivo(b), a = q("SELECT * FROM apelaciones WHERE id=? AND estado='abierta'").get(entero(b.id)) ?? error(409, 'Esa apelación ya se resolvió.'), si = b.aprobar === true, t = Date.now();
+    tx(() => { q('UPDATE apelaciones SET estado=?,respuesta=?,por=?,resuelta=? WHERE id=?').run(si ? 'aprobada' : 'rechazada', m, yo.usuario, t, a.id); if (si) q('UPDATE sanciones SET levantada=? WHERE id=? AND levantada IS NULL').run(t, a.sancion); });
+    auditar(yo.usuario, si ? 'apelacion-aprobar' : 'apelacion-rechazar', a.cuenta, { motivo: m }); avisos?.('apelacion', `Apelación de ${nombres().get(a.cuenta)?.nombre ?? 'una cuenta borrada'}: ${si ? 'aprobada' : 'rechazada'}.`); avisarJuego(); alPanel('moderacion'); return { ok: true };
+  }
   function bloqueo(b, yo) { const m = motivo(b), c = cuentaDe(b); ficha(c.id, 'bloqueada', b.activo === true ? 1 : 0); auditar(yo.usuario, b.activo === true ? 'bloquear-economia' : 'desbloquear-economia', c.nombre, { cuenta: c.id, motivo: m }); avisarJuego(); return { ok: true }; }
   function nota(b, yo) { const c = cuentaDe(b); ficha(c.id, 'nota', limpiar(b.texto, 500)); auditar(yo.usuario, 'nota', c.nombre, { cuenta: c.id }); return { ok: true }; }
   function descartar(b, yo) { if (!q("UPDATE reportes SET estado='descartado' WHERE id=? AND estado='abierto'").run(entero(b.id)).changes) error(409, 'Ese reporte ya se resolvió.'); auditar(yo.usuario, 'reporte-descartar', String(b.id)); alPanel('moderacion'); return { ok: true }; }
@@ -250,8 +306,14 @@ export function crearJuego(ctl, { error, emitir, limitar, cuerpo, puente }) {
   }
 
   /* ---------------- jugador conectado ---------------- */
+  /** Regalo de bienvenida: uno por cuenta, para siempre. Lo que se configura en «Reglas del juego» manda sobre premios.json. */
+  function bienvenida(cuenta, t) {
+    const b = { ...PREMIOS.bienvenida, ...(cfg().doc.reglas?.bienvenida ?? {}) }; if (!b.activa || !(b.oro || b.diamantes || b.articulo)) return;
+    if (q('SELECT 1 FROM bienvenidas WHERE cuenta=?').get(cuenta)) return;
+    tx(() => { if (q('INSERT OR IGNORE INTO bienvenidas VALUES (?,?)').run(cuenta, t).changes) dar([cuenta], { lote: 'bienvenida', tipo: 'buzon', titulo: limpiar(b.titulo, 60) || 'Bienvenido', oro: entero(b.oro), diamantes: entero(b.diamantes), dar: articulo(b.articulo), dias: entre(entero(b.dias) || 30, 1, 90) }); });
+  }
   function yoSoy(c) {
-    const t = Date.now(); limitar('yo|' + c.id, 40); ficha(c.id, 'visto', t); q('INSERT OR IGNORE INTO actividad VALUES (?,?)').run(Math.floor(t / DIA), c.id);
+    const t = Date.now(); limitar('yo|' + c.id, 40); ficha(c.id, 'visto', t); q('INSERT OR IGNORE INTO actividad VALUES (?,?)').run(Math.floor(t / DIA), c.id); bienvenida(c.id, t);
     const grants = q("SELECT id,tipo,titulo,diamantes,oro,dar,quitar,fecha,vence FROM envios WHERE cuenta=? AND estado='pendiente' AND vence>? ORDER BY id LIMIT 100").all(c.id, t).map(e => ({ id: e.id, kind: e.tipo, title: e.titulo, coins: e.diamantes, gold: e.oro, add: e.dar, del: e.quitar, at: e.fecha, exp: e.vence }));
     return { rev: cfg().rev, grants, blocked: !!q('SELECT bloqueada FROM jugadores WHERE cuenta=?').get(c.id).bloqueada, muted: sancionActiva(c.id)?.tipo === 'silencio' };
   }
@@ -331,15 +393,15 @@ const sala = salaDe(p.uid) ?? error(409, 'No se encuentra la sala de esa partida
     partidas: ['lectura', () => ({ partidas: listaPartidas(), salas: presentes().fichas ?? [], conectados: conectados() })], partida: ['lectura', verPartida], 'partida-orden': ['sala', ordenPartida], 'sala-orden': ['sala', ordenSala],
     expediente: ['lectura', expediente], saldo: ['economia', saldo], conceder: ['economia', inventario(true)], retirar: ['economia', inventario(false)], bloqueo: ['economia', bloqueo], restaurar: ['economia', restaurar],
     movimientos: ['lectura', movimientos], movimiento: ['economia', movimiento], solicitudes: ['lectura', () => { const n = nombres(); return q('SELECT * FROM solicitudes ORDER BY id DESC').all().map(s => ({ ...s, nombre: n.get(s.cuenta)?.nombre ?? 'Cuenta borrada' })); }], 'solicitud-decidir': ['economia', decidir],
-    sancionar: ['moderar', sancionar], levantar: ['moderar', levantar], nota: ['moderar', nota], reportes: ['lectura', () => ({ abiertos: reportes(), sospechas: sospechas() })], reporte: ['moderar', descartar],
+    sancionar: ['moderar', sancionar], levantar: ['moderar', levantar], nota: ['moderar', nota], reportes: ['lectura', () => ({ abiertos: reportes(), sospechas: sospechas() })], reporte: ['moderar', descartar], apelaciones: ['lectura', () => ({ lista: apelaciones() })], apelacion: ['moderar', decidirApelacion], premios: ['lectura', () => PREMIOS],
     envios: ['lectura', () => ({ lotes: lotes(), codigos: q('SELECT * FROM codigos ORDER BY vence DESC LIMIT 200').all(), grupos: GRUPOS })], enviar: ['contenido', enviar], 'envio-retirar': ['economia', retirarEnvio], codigo: ['contenido', codigo], 'codigo-activo': ['contenido', codigoActivo],
     duenos: ['lectura', duenos], actividad: ['lectura', actividad], copias: ['lectura', () => copias.lista()], 'copia-crear': ['infra', async (b, yo) => { const r = await copias.crear(db, ctl.dir); auditar(yo.usuario, 'copia-crear', r.nombre); return r; }],
   };
   /** Rutas del juego. Devuelve undefined si no es suya. */
   async function ruta(req, p, ip) {
     if (req.method === 'GET' && p === '/v1/live') { limitar('live|' + ip, 120); const c = cfg(); return { rev: c.rev, now: Date.now(), cfg: c.doc }; }
-    const f = { '/v1/live/me': yoSoy, '/v1/live/match': telemetria, '/v1/codes': canjear, '/v1/report': reportar }[p]; if (!f || req.method !== 'POST') return;
+    const f = { '/v1/appeal': (c, b) => apelar(c, b.text), '/v1/live/me': yoSoy, '/v1/live/match': telemetria, '/v1/codes': canjear, '/v1/report': reportar }[p]; if (!f || req.method !== 'POST') return;
     limitar('juego|' + ip, 900); const c = sesion(req); return f(c, await cuerpo(req, p === '/v1/live/match' ? 256 * 1024 : 8192));
   }
-  return { OPS, ruta, permitir, seguir, corte, conectados };
+  return { OPS, ruta, permitir, seguir, corte, conectados, apelar, ajustesRelay };
 }

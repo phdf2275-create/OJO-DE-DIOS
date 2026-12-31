@@ -4,3 +4,6 @@ import './versiones.js';
 import './contenido.js';
 import './operacion.js';
 import './equipo.js';
+import './interruptores.js';
+import './actualizacion.js';
+import './apelaciones.js';

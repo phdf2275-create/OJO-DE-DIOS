@@ -83,7 +83,7 @@ try{
   /* --- versiones --- */
   const base=randomBytes(700000),exe=(v,cambio)=>{const b=Buffer.concat([base]);b.write('MZ',0);b.write('HDF-VERSION:'+v+';HDF-FIRMA:'+pubHex+';',400000);if(cambio)b.fill(cambio,500000,500100);return b;};
   const subir=async b=>{const {id,pieza}=await bien(yo,{op:'version-subir',tam:b.length});let r;for(let n=0;n<b.length;n+=pieza)r=await bien(yo,{op:'version-subir',id,desde:n,datos:b.subarray(n,n+pieza).toString('base64')});return r;};
-  const ver=async(version,equipo='equipo-de-prueba-0001',canal='stable')=>(await fetch(`${url}/v1/ota/manifiesto?version=${version}&canal=${canal}&equipo=${equipo}`,{headers:{'x-forwarded-for':'10.1.0.1'}})).json();
+  const verTodo=async(version,equipo='equipo-de-prueba-0001',canal='stable',ip='10.1.0.9')=>(await fetch(`${url}/v1/ota/manifiesto?version=${version}&canal=${canal}&equipo=${equipo}`,{headers:{'x-forwarded-for':ip}})).json(),ver=async(v,e,c)=>{const {pantalla,...r}=await verTodo(v,e,c,'10.1.0.1');return r;};
   const imgs=[];for(let i=0;i<3;i++)imgs.push((await bien(yo,{op:'imagen',uso:'splash',variantes:[webp(1920,1080,i+1)]})).variantes[0]);
   assert.equal((await op(yo,{op:'imagen',uso:'splash',variantes:[Buffer.from('<svg/>'.repeat(20)).toString('base64')]})).s,400);assert.equal((await op(yo,{op:'imagen',uso:'miniatura',variantes:[webp(800,800)]})).s,400);
   const v1=exe('0.13.0'),e1=await subir(v1);
@@ -91,6 +91,11 @@ try{
   const b1=await bien(yo,{op:'version-preparar',exe:e1.sha,titulo:'Navidad',splash,obligatoria:true,minima:'0.12.0',notas:'Evento de Navidad'});
   assert.deepEqual(await ver('0.12.0'),{hay:false});
   const p1=await bien(yo,{op:'version-publicar',seq:b1.seq});const m1=await ver('0.12.0');
+  // Pantalla de actualización: diapositivas con GIF, orden, encendido de cada una, interruptor general y bloqueo
+  const gif=Buffer.concat([Buffer.from('GIF89a'),Buffer.from([0x40,1,0xb4,0,0x80,0,0,0,0,0,255,255,255]),Buffer.from([0x2c,0,0,0,0,1,0,1,0,0,2,2,0x44,1,0,0x3b])]),gi=await bien(yo,{op:'pantalla-imagen',datos:gif.toString('base64')});assert.equal(gi.tipo,'gif');
+  assert.equal((await op(yo,{op:'pantalla-imagen',datos:Buffer.from('<svg onload=1>'.repeat(9)).toString('base64')})).s,400);const vg=await fetch(url+'/v1/contenido/imagen/'+gi.sha,{headers:{'x-forwarded-for':'10.1.0.1'}});assert.equal(vg.headers.get('content-type'),'image/gif');assert.equal(vg.headers.get('x-content-type-options'),'nosniff');
+  const PG=await bien(yo,{op:'pantalla-guardar',bloqueo:true,laminas:[{titulo:'Dos',sha:gi.sha,texto:'b'},{titulo:'Oculta',activa:false},{titulo:'Uno',texto:'a',ms:99}]});let pa=(await verTodo('0.12.0')).pantalla;assert.deepEqual([pa.laminas.map(s=>s.titulo),pa.laminas[1].ms,pa.bloqueo],[['Dos','Uno'],2000,true]);
+  await bien(yo,{op:'pantalla-guardar',activa:false});pa=await verTodo('0.12.0');assert.deepEqual([pa.hay,pa.pantalla.activa],[false,false]);assert.equal((await op(yo,{op:'pantalla-guardar',laminas:[{titulo:''}]})).s,400);assert.equal((await op(yo,{op:'pantalla-guardar',laminas:[{titulo:'x',sha:'0'.repeat(64)}]})).s,400);await bien(yo,{op:'pantalla-guardar',activa:true,bloqueo:false,laminas:[]});assert.equal(PG.laminas.length,3);
   assert.ok(m1.hay&&m1.obligatoria);assert.ok(verify(null,Buffer.from(m1.manifiesto),publica,Buffer.from(m1.firma,'hex')));assert.ok(!verify(null,Buffer.from(m1.manifiesto+' '),publica,Buffer.from(m1.firma,'hex')));
   const M=JSON.parse(m1.manifiesto);assert.deepEqual(M.splash.map(s=>[s.texto,s.ms]),[['Navidad 1',3000],['Navidad 2',4000],['Navidad 3',5000]]);assert.equal(M.cta,'Actualizar');
   const partes=[];for(const [h,n] of M.exe.trozos){const d=Buffer.from(await (await fetch(url+'/v1/ota/trozo/'+h)).arrayBuffer());assert.equal(d.length,n);assert.equal(sha(d),h);partes.push(d);}

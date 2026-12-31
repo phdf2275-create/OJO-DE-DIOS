@@ -12,6 +12,12 @@ const origins = new Set([
   'https://apidatabase.zap.cloud', 'https://bulletstromroyalemultiplayer.zap.cloud',
   ...(process.env.MP_ORIGENES || '').split(',').map(s => s.trim()).filter(Boolean)
 ]);
+// Aforo. Lo decide el panel (Reglas del juego) y llega por IPC; hasta entonces, el máximo que admite el juego.
+const maximo = Math.min(20000, Math.max(64, Number(process.env.MP_MAXIMO) || 4000));
+const ajustes = { sala: 32, mant: false };
+const DIRECTORIO='bsr-salas-v1', DE_JUEGO=/^bsr-WSR-[A-Z0-9]{4}(-p)?$/;
+/** El directorio de salas lo comparten todos los jugadores; el buzón de cada uno, sus amigos; el chat global forma un árbol de canales de 16. */
+const aforo = room => room===DIRECTORIO ? maximo : DE_JUEGO.test(room) ? ajustes.sala : /^bsr-u-/.test(room) ? 128 : 16;
 const rooms = new Map();
 const server = http.createServer((req, res) => {
   const h = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', Vary: 'Origin' };
@@ -27,7 +33,7 @@ server.on('upgrade', (req, socket, head) => {
   const reject = status => socket.end('HTTP/1.1 ' + status + '\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
   if (req.url !== '/') return reject('404 Not Found');
   if (req.headers.origin !== undefined && !origins.has(req.headers.origin)) return reject('403 Forbidden');
-  if (wss.clients.size >= 512) return reject('503 Service Unavailable');
+  if (wss.clients.size >= maximo) return reject('503 Service Unavailable');
   wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws));
 });
 function send(ws, data) {
@@ -65,10 +71,10 @@ function presencia(){
     if(t-f.t>30000||!rooms.has(f.room)){anuncios.delete(id);continue;}
     if(nombres.has(f.room))fichas.push({sala:nombres.get(f.room),...f.ficha});
   }
-  puente({ojo:'presencia',lista,fichas});
+  puente({ojo:'presencia',lista,fichas,ajustes:ajustes.sala+'|'+ajustes.mant});
 }
 /* Los anfitriones anuncian su sala en un canal común. Se guarda lo que enseña el panel, nunca el código para entrar. */
-const DIRECTORIO='bsr-salas-v1',anuncios=new Map(),vetos=new Map();
+const anuncios=new Map(),vetos=new Map();
 const corto=(v,n)=>typeof v==='string'?v.replace(/[<>&"'`\p{Cc}]/gu,'').slice(0,n):'';
 const numero=v=>Number.isFinite(v)?v:0;
 function anotar(ws,m){
@@ -76,7 +82,7 @@ function anotar(ws,m){
   if(m.type==='fuera'){if(anuncios.get(m.id)?.ws===ws.id)anuncios.delete(m.id);return;}
   if(m.type!=='sala'||!r||!/^[a-f0-9]{16}$/.test(r.id)||!Array.isArray(r.players)||anuncios.size>=512&&!anuncios.has(r.id))return;
   const previo=anuncios.get(r.id);if(previo&&previo.ws!==ws.id&&Date.now()-previo.t<30000)return;
-  const players=r.players.slice(0,16).map(p=>({pid:corto(p?.pid,16),name:corto(p?.name,16)}));
+  const players=r.players.slice(0,32).map(p=>({pid:corto(p?.pid,16),name:corto(p?.name,16)}));
   // Sala real a la que pertenece: en la que está, con su pase, la cuenta del anfitrión.
   let room=previo?.room;
   if(typeof m.key==='string'&&rooms.has('bsr-'+m.key))room='bsr-'+m.key;
@@ -86,8 +92,21 @@ function anotar(ws,m){
   for(const [k,v] of Object.entries(g).slice(0,40))if(/^[a-zA-Z]{1,24}$/.test(k)&&(typeof v==='boolean'||Number.isFinite(v)||typeof v==='string'))reglas[k]=typeof v==='string'?corto(v,24):v;
   anuncios.set(r.id,{ws:ws.id,t:Date.now(),room,ficha:{id:r.id,name:corto(r.name,40),format:corto(r.format,12),map:corto(r.map,40),max:numero(r.max),privacy:corto(r.privacy,12),count:numero(r.count),round:numero(r.round),players,rules:reglas}});
 }
+/** Mantenimiento: no se abren partidas nuevas; las que hay reciben un aviso y se cierran a los 60 segundos. */
+let drenaje;
+function ajustar(m){
+  if(Number.isInteger(m.sala))ajustes.sala=Math.min(32,Math.max(16,m.sala));
+  const antes=ajustes.mant;ajustes.mant=m.mant===true;
+  if(ajustes.mant===antes)return;
+  clearTimeout(drenaje);if(!ajustes.mant)return;
+  const aTodas=x=>{const t=JSON.stringify({type:'admin',do:x});for(const [k,l] of rooms)if(DE_JUEGO.test(k))for(const c of l)send(c,t);};
+  aTodas({k:'anuncio',txt:'El servidor entra en mantenimiento: esta partida se cerrará en un minuto.'});
+  drenaje=setTimeout(()=>{if(!ajustes.mant)return;aTodas({k:'cerrar'});setTimeout(()=>{if(ajustes.mant)for(const [k,l] of rooms)if(DE_JUEGO.test(k))for(const c of [...l])c.close(1008,'Servidor en mantenimiento');},1500).unref();},Math.min(60000,Number(process.env.MP_DRENAJE)||60000));
+  drenaje.unref();
+}
 /** Órdenes del panel. Los juegos nuevos las entienden; en los anteriores, expulsar y cerrar cortan la conexión. */
 function orden(m){
+  if(m.hacer==='ajustes')return ajustar(m);
   const base=[...nombres].find(([,id])=>id===m.sala)?.[0].replace(/-p$/,'');
   const salas=base?[base,base+'-p']:[],dentro=()=>salas.flatMap(r=>[...rooms.get(r)||[]]);
   const decir=x=>{const t=JSON.stringify({type:'admin',do:x});for(const c of dentro())send(c,t);};
@@ -105,7 +124,8 @@ function orden(m){
 function admitir(ws,room){
   if(ws.readyState!==WebSocket.OPEN)return;
   const members=rooms.get(room)||new Set();
-  if(!members.has(ws)&&members.size>=16)return ws.close(1008,'Sala llena');
+  if(ajustes.mant&&DE_JUEGO.test(room)&&!rooms.has(room))return ws.close(1008,'Servidor en mantenimiento');
+  if(!members.has(ws)&&members.size>=aforo(room))return ws.close(1008,'Sala llena');
   const entrando=ws.room!==room;
   if(entrando){leave(ws);ws.room=room;ws.desde=Date.now();rooms.set(room,members);members.add(ws);}
   clearTimeout(ws.plazo);
@@ -147,7 +167,7 @@ wss.on('connection', ws => {
     let msg;
     try { msg = JSON.parse(raw.toString('utf8')); }
     catch { return ws.close(1007, 'Invalid JSON'); }
-    if (!msg || Array.isArray(msg) || typeof msg.type !== 'string' || !/^[a-zA-Z0-9_.:-]{1,48}$/.test(msg.type))
+    if (!msg || Array.isArray(msg) || typeof msg.type !== 'string' || !/^[a-zA-Z0-9_.:?-]{1,48}$/.test(msg.type))
       return ws.close(1008, 'Invalid type');
     const now = Date.now();
     credit = Math.min(120, credit + Math.max(0, now - last) * 0.06) - (msg.type === 'join' ? 20 : 1);
@@ -172,8 +192,10 @@ wss.on('connection', ws => {
     if (['token','password','authorization','code','ticket'].some(k => Object.hasOwn(msg,k)))
       return ws.close(1008, 'Do not send credentials');
     if(ws.room===DIRECTORIO&&process.connected)anotar(ws,msg);
-    // Solo el servidor decide la sala y el identificador de conexion.
-    delete msg.room;
+    // Solo el servidor decide la sala y el identificador de conexion. En el directorio, «room» es la ficha que anuncia el anfitrión: sin ella nadie ve ninguna sala.
+    if(!(ws.room===DIRECTORIO&&msg.type==='sala'))delete msg.room;
+    // Con destinatario, sólo a esa conexión de la misma sala: lo que manda cada jugador al anfitrión no se reparte a los demás.
+    if(typeof msg.to==='string'){const t=msg.to;delete msg.to;for(const c of rooms.get(ws.room)||[])if(c!==ws&&c.id===t)send(c,JSON.stringify({...msg,from:ws.id}));return;}
     others(ws, { ...msg, from:ws.id });
   });
 });

@@ -59,6 +59,23 @@ export function crearOta(ctl, { error, emitir }) {
   }
   setInterval(() => { for (const [id, s] of abiertas) if (Date.now() - s.t > 15 * 60e3) { fs.rmSync(s.f, { force: true }); abiertas.delete(id); } }, 60e3).unref();
 
+  /* ---- pantalla de actualización (antes del inicio de sesión) ---- */
+  const PANTALLA = { activa: true, bloqueo: false, rev: 0, laminas: [] };
+  const pantalla = () => ({ ...PANTALLA, ...ctl.ajuste('pantalla-ota', {}) });
+  /** Interruptor general, bloqueo obligatorio y diapositivas (imagen o GIF, etiqueta, título, texto, orden y encendido de cada una). */
+  function guardarPantalla(b, yo) {
+    const a = pantalla(), n = { ...a, rev: a.rev + 1 }; for (const k of ['activa', 'bloqueo']) if (b[k] !== undefined) { if (typeof b[k] !== 'boolean') error(400, 'Valor no válido.'); n[k] = b[k]; }
+    if (b.laminas !== undefined) {
+      if (!Array.isArray(b.laminas) || b.laminas.length > 20) error(400, 'Se admiten hasta 20 diapositivas.');
+      n.laminas = b.laminas.map((s, i) => {
+        const x = { id: /^[\w-]{4,24}$/.test(s?.id ?? '') ? s.id : azar(6), activa: s?.activa !== false, etiqueta: texto(s?.etiqueta, 24), titulo: texto(s?.titulo, 60), texto: texto(s?.texto, 400), destacada: s?.destacada === true, ms: Math.min(30000, Math.max(2000, Math.trunc(Number(s?.ms)) || 6000)), sha: s?.sha || null };
+        if (!x.titulo) error(400, `La diapositiva ${i + 1} necesita un título.`); if (x.sha && !almacen.tiene(x.sha)) error(400, `Falta la imagen de la diapositiva ${i + 1}. Súbela otra vez.`); return x; });
+    }
+    ctl.ajustar('pantalla-ota', n); auditar(yo.usuario, 'pantalla-actualizacion', n.activa ? 'encendida' : 'apagada', { bloqueo: n.bloqueo, laminas: n.laminas.length }); emitir({ tipo: 'ota', seq: 0 }); return n;
+  }
+  /** Lo que recibe el juego: sólo las diapositivas encendidas, en su orden. */
+  const pantallaPublica = () => { const p = pantalla(); return { activa: p.activa, bloqueo: p.bloqueo, rev: p.rev, laminas: p.laminas.filter(s => s.activa).map(({ activa, ...s }) => s) }; };
+
   function carrusel(v) {
     if (v === undefined) return [];
     if (!Array.isArray(v) || v.length > 12) error(400, 'El carrusel admite hasta 12 imágenes.');
@@ -122,7 +139,11 @@ export function crearOta(ctl, { error, emitir }) {
     return { retirada: r.version, vuelve_a: previa?.version ?? null, nota: previa ? undefined : 'No hay una versión anterior subida: se dejó de ofrecer, pero quien ya la instaló la conserva.' };
   }
   /** Lo que ve cada juego al arrancar. */
-  function paraCliente({ version, canal, equipo }) {
+  function paraCliente(x) {
+    const p = pantallaPublica(); if (!p.activa) return { hay: false, pantalla: p };
+    const r = buscar(x); return { ...r, ...(r.hay && p.bloqueo ? { obligatoria: true } : {}), pantalla: p };
+  }
+  function buscar({ version, canal, equipo }) {
     const v = VERSION.test(version) ? version : '0.0.0', canales = canal === 'beta' ? CANALES : ['stable', 'hotfix'];
     for (const r of q("SELECT * FROM releases WHERE estado='publicada' ORDER BY seq DESC").iterate()) {
       if (!canales.includes(r.canal)) continue;
@@ -133,6 +154,6 @@ export function crearOta(ctl, { error, emitir }) {
     }
     return { hay: false };
   }
-  return { subir, preparar, publicar, desplegar, revertir, paraCliente, una: s => ver(una(s)),
+  return { pantalla, guardarPantalla, subir, preparar, publicar, desplegar, revertir, paraCliente, una: s => ver(una(s)),
     lista: () => q('SELECT * FROM releases ORDER BY seq DESC LIMIT 60').all().map(ver), esTrozo: h => HUELLA.test(h) };
 }

@@ -42,6 +42,11 @@ function Require-File([string]$Path) {
         throw "Falta $Path. Revisa el nombre real, incluida la extension .txt, en Diagnostico."
     }
 }
+function Assert-Firma {
+    if (-not (Test-Path -LiteralPath (Join-Path $control 'ojo-firma.pem')) -and -not (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'firma\ojo-firma.pem'))) {
+        throw "Falta la clave de firma. Copia tu ojo-firma.pem en $PSScriptRoot\firma y repite. No se ha cambiado nada."
+    }
+}
 function Invoke-Checked([string]$Program,[string[]]$Arguments) {
     & $Program @Arguments
     if ($LASTEXITCODE -ne 0) { throw "Fallo $Program con codigo $LASTEXITCODE." }
@@ -243,6 +248,7 @@ switch ($Accion) {
     'Actualizar' {
         Require-Admin
         Assert-Node
+        Assert-Firma
         $prev = Get-HdfTask
         if (-not $prev) { throw 'No se encontro HDF-Online-v1. Revisa la instalacion original.' }
         if ($BaseNueva) { throw 'Una actualizacion no admite -BaseNueva.' }
@@ -274,6 +280,9 @@ switch ($Accion) {
         Require-File (Join-Path $webNueva 'index.html')
         $copiaWeb = Join-Path $copia 'ojo-web'
         if (Test-Path -LiteralPath $web) { Copy-Item -LiteralPath $web -Destination $copiaWeb -Recurse -ErrorAction Stop }
+        $modulos = Join-Path $base 'control'
+        $copiaModulos = Join-Path $copia 'control'
+        if (Test-Path -LiteralPath $modulos) { Copy-Item -LiteralPath $modulos -Destination $copiaModulos -Recurse -ErrorAction Stop }
         Write-Host "Copia de los programas en $copia"
         $encendida = ($prev.State -eq 'Running')
         Stop-Hdf
@@ -301,6 +310,7 @@ switch ($Accion) {
                 Copy-Item -LiteralPath (Join-Path $copia ([IO.Path]::GetFileName($p))) -Destination $p -Force
                 Set-LocalAccess $p 'RX'
             }
+            if (Test-Path -LiteralPath $copiaModulos) { Copy-Item -Path (Join-Path $copiaModulos '*') -Destination $modulos -Recurse -Force }
             if (Test-Path -LiteralPath $copiaWeb) { Copy-Item -Path (Join-Path $copiaWeb '*') -Destination $web -Recurse -Force }
             if ($encendida) { Start-Hdf }
             throw "No se completo la actualizacion. $fallo"
@@ -311,6 +321,7 @@ switch ($Accion) {
     }
     'Instalar' {
         Require-Admin
+        Assert-Firma
         if ($PSVersionTable.PSEdition -ne 'Desktop') { throw 'Ejecuta el instalador con powershell.exe (Windows PowerShell 5.1).' }
         $task = Get-HdfTask
         if ($task -and $task.State -in @('Running','Queued')) { throw 'Tarea activa. Usa Estado, o Detener para actualizar.' }

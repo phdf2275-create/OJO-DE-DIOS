@@ -45,5 +45,5 @@ let ant=performance.now();
 function ciclo(t){const dt=Math.min((t-ant)/1000,.1);ant=t;if(sesion){if(ruta()==='observatorio')VISTAS.observatorio.cuadro(dt);ciclo3D(dt)}requestAnimationFrame(ciclo)}
 requestAnimationFrame(ciclo);
 /* Piezas que usan las secciones de panel-web/control. Las claves cortas son su contrato: no las cambies sin cambiar también control/nucleo.js. */
-globalThis.Ojo={Ze:VISTAS,eg:MENU,$t:AC,Jr:CAMBIO,Qr:ENTRADA,H:U,K:h,Ye:ic,lt:chip,dt:bt,Un:tabla,Ke:pan,Xr:sel,er:inp,Qa:tabs,Yl:barra,a0:modal,Yr:cerrar,ko:aviso,Ee:CON,firma:FIRMA,un:pintar,We:refrescar,$r:irA,Gn:ruta,get j(){return E}};
+globalThis.Ojo={CAT:CATALOGO,publicar,cfg:cfgJ,mant:mantAhora,conMotivo,nor,Ze:VISTAS,eg:MENU,$t:AC,Jr:CAMBIO,Qr:ENTRADA,H:U,K:h,Ye:ic,lt:chip,dt:bt,Un:tabla,Ke:pan,Xr:sel,er:inp,Qa:tabs,Yl:barra,a0:modal,Yr:cerrar,ko:aviso,Ee:CON,firma:FIRMA,un:pintar,We:refrescar,$r:irA,Gn:ruta,get j(){return E}};
 puerta();

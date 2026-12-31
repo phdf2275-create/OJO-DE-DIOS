@@ -7,9 +7,8 @@ Web estática que se conecta a `https://ojo-de-dios-hdf.zap.cloud`. No contiene 
 El repositorio incluye `netlify.toml`: al conectarlo en Netlify, se compila `panel-web` con Node 22 y se publica
 `panel-web/ojo-web`. Esto publica únicamente el panel de administración, no el juego ni su API.
 
-Después del primer despliegue, copia el origen asignado por Netlify (por ejemplo, `https://nombre-del-sitio.netlify.app`)
-a `ALLOWED_ORIGINS` en la configuración del servidor. Si el servidor usa `servidor/docker-compose.yml`, define esa variable
-en su archivo `.env` y vuelve a crear el servicio `api` para aplicar CORS. No incluyas barras finales ni rutas.
+El sitio es `https://ojo-de-dios.netlify.app`. El servidor de la VPS ya lo admite (`WEB_NETLIFY` en `vps/HDF-SERVER/ojo.mjs`).
+Si cambias el nombre del sitio, cambia también esa línea. `_headers` son las cabeceras de seguridad y caché.
 
 ## Publicar en la VPS
 

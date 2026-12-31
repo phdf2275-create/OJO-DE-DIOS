@@ -158,7 +158,7 @@ export function crearOjo({q,Fallo,sesion,cuerpo,limitar,cabeceraIp,permitidos,re
     }
     if(m.ojo==='presencia'&&Array.isArray(m.lista)){
       const nueva=[];
-      for(const item of m.lista.slice(0,512)){
+      for(const item of m.lista.slice(0,20000)){
         if(!item.uid)continue;
         const c=ver(item.ref);
         if(c?.uid!==item.uid){puente({ojo:'expulsar',id:item.id});continue;}
@@ -167,6 +167,8 @@ export function crearOjo({q,Fallo,sesion,cuerpo,limitar,cabeceraIp,permitidos,re
       const fichas=Array.isArray(m.fichas)?m.fichas.slice(0,512):[];
       const cambio=!sano()||JSON.stringify(nueva)!==JSON.stringify(lista)||JSON.stringify(fichas)!==JSON.stringify(anuncios);
       ultimaSeñal=Date.now();lista=nueva;anuncios=fichas;
+      // El relay dice con qué ajustes trabaja: si se reinició o cambiaron, se le mandan otra vez.
+      const a=control?.juego.ajustesRelay();if(a&&m.ajustes!==a.sala+'|'+a.mant)puente({ojo:'orden',hacer:'ajustes',...a});
       if(cambio&&streams.size)notificar('salas',presentes());
     }
   }
@@ -196,6 +198,12 @@ export function crearOjo({q,Fallo,sesion,cuerpo,limitar,cabeceraIp,permitidos,re
     return yo;
   };
   async function atender(req,res){
+    // Salud del panel: https://ojo-de-dios-hdf.zap.cloud/health
+    if(cfg&&req.method==='GET'&&req.headers.host?.toLowerCase()===host&&!cfg.ensayo&&req.url==='/health'){
+      let base=true;try{q('SELECT 1').get();}catch{base=false;}
+      const sana=base&&!!control;
+      res.writeHead(sana?200:503,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}).end(JSON.stringify({ok:sana,service:'Ojo de Dios',relay:sano()}));return true;
+    }
     const panel=req.headers.host?.toLowerCase()===host&&(!cfg?.ensayo||req.url==='/');
     if(!panel&&control&&await control.publico(req,res,(cabeceraIp&&req.headers[cabeceraIp]?.split(',').at(-1).trim())||req.socket.remoteAddress))return true;
     const match=/^\/v1\/accounts\/([a-z0-9]{1,16})\/ticket$/.exec(req.url);
@@ -269,7 +277,7 @@ export function crearOjo({q,Fallo,sesion,cuerpo,limitar,cabeceraIp,permitidos,re
       return json(503,{ok:false,reason:'No se pueden consultar los datos ahora.'});
     }
   }
-  return {atender,permitir:c=>control?.juego.permitir(c),corte:k=>control?.juego.corte(k)===true,
+  return {atender,permitir:c=>control?.juego.permitir(c),apelar:(c,t)=>control?control.juego.apelar(c,t):error(503,'Las apelaciones no están disponibles ahora.'),corte:k=>control?.juego.corte(k)===true,
     seguir(...args){try{control?.juego.seguir(...args);}catch(e){console.error('[seguir]',e.message);}},
     cambio(...args){try{cambio(...args);}catch{console.error('No se pudo avisar al panel.');}}};
 }
