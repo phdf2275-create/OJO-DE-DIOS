@@ -5,6 +5,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
+import { exportar } from './mapas3d.mjs';
 const AQUI = dirname(fileURLToPath(import.meta.url)), RAIZ = resolve(process.argv[2] ?? join(AQUI, '..', 'frontend'));
 if (!existsSync(join(RAIZ, 'game/cosmetics/themes.js'))) throw Error('Indica la carpeta «frontend» del juego completo: este repositorio sólo guarda una parte.');
 const SUST = {
@@ -71,4 +72,16 @@ for (const m of [...C.GAME_MAPS, C.TRAINING_MAP]) {
   planos[m.name] = { W, H, r: d.colliders.filter(c => c.max[1] > .3 && (c.max[0] - c.min[0]) * (c.max[2] - c.min[2]) > .12).map(({ min: a, max: b }) => [dm(a[0] + W / 2), dm(a[2] + H / 2), Math.max(1, dm(b[0] - a[0])), Math.max(1, dm(b[2] - a[2])), dm(a[1]), dm(b[1])]) };
 }
 writeFileSync(join(AQUI, 'planos.json'), JSON.stringify(planos));
+/* Los mapas tal como son en el juego, para el Observatorio. */
+const MAPAS3D = join(AQUI, 'mapas'); mkdirSync(MAPAS3D, { recursive: true });
+for (const [i, m] of [...C.GAME_MAPS, C.TRAINING_MAP].entries()) { const f = `mapa-${i}.bin`, r = exportar(join(RAIZ, 'assets/static', C.mapFile(m, C.MAP_VARIANT, 'glb')), join(MAPAS3D, f)); planos[m.name].f = f; console.log(`${m.name}: ${r[1]} triángulos, ${(r[2] / 1e6).toFixed(1)} MB`); }
+writeFileSync(join(AQUI, 'planos.json'), JSON.stringify(planos));
+/* Trajes, emotes, efectos y armas: el código 3D del juego en un módulo aparte que el panel carga al necesitarlo. */
+const J3D = join(AQUI, 'juego3d');
+await build({ entryPoints: [join(J3D, 'entrada.js')], bundle: true, minify: true, format: 'esm', target: 'es2022', outfile: join(J3D, 'juego3d.js'), legalComments: 'none', logLevel: 'error', nodePaths: [join(RAIZ, '..', 'node_modules')],
+  plugins: [{ name: 'juego', setup(b) {
+    b.onResolve({ filter: /live\/live\.js$/ }, () => ({ path: 'live.js', namespace: 'sust' })); b.onLoad({ filter: /.*/, namespace: 'sust' }, a => ({ contents: SUST[a.path] }));
+    b.onResolve({ filter: /^@juego\// }, a => b.resolve('./' + a.path.slice(7), { resolveDir: RAIZ, kind: a.kind })); b.onResolve({ filter: /^three$/ }, () => ({ path: join(RAIZ, '..', 'node_modules/three/build/three.module.js') }));
+  } }] });
+for (const d of ['armas']) cpSync(join(IMG, d), join(J3D, 'img', d), { recursive: true });
 console.log(Object.entries(planos).map(([n, p]) => `${n}: ${p.r.length} cajas`).join(', '));

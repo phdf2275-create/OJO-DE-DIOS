@@ -22,18 +22,26 @@ const C0={};
 const cfgJ=()=>globalThis.Ojo?.traer?traer('config').v?.cfg||C0:C0;
 const deSiempre=id=>!!traer('config').v?.siempre.includes(id);
 /* Artículo con lo que haya cambiado el panel encima de los valores de serie. */
-const ef=x=>{const o=cfgJ().items?.[x.id]||C0;return{...x,serie:x.precio,serieM:x.moneda,precio:o.precio??x.precio,moneda:o.moneda??x.moneda,visible:o.visible!==false,activo:o.activo!==false,fijo:deSiempre(x.id)}};
-const publicar=(cambios,nota,bien,motivo)=>hacer('config-publicar',{cambios,nota,...(motivo?{motivo}:{})},{bien,refrescar:['config','auditoria']});
+/* Una evolutiva puede estar apagada ella sola, con todas las de su arma (v:w48) o con todas las del juego (v:todas): manda lo más concreto. */
+const evoPadre=(id,c)=>{const I=cfgJ().items||C0;return I[id.split(':').slice(0,2).join(':')]?.[c]??I['v:todas']?.[c]};
+const ef=x=>{const q=cfgJ().items?.[x.id]||C0,o=x.tipo==='evolutiva'?{...q,activo:q.activo??evoPadre(x.id,'activo'),visible:q.visible??evoPadre(x.id,'visible')}:q;return{...x,serie:x.precio,serieM:x.moneda,precio:o.precio??x.precio,moneda:o.moneda??x.moneda,visible:o.visible!==false,activo:o.activo!==false,fijo:deSiempre(x.id)}};
+/* El panel enseña el cambio al pulsar y lo manda a la vez; si el servidor lo rechaza, vuelve a como estaba. Varios seguidos no se pisan. */
+const mezclaCfg=(a,b)=>{const r={...(a&&typeof a==='object'&&!Array.isArray(a)?a:{})};for(const k in b){const v=b[k];if(v===null)delete r[k];else r[k]=v&&typeof v==='object'&&!Array.isArray(v)?mezclaCfg(r[k],v):v}return r};
+let enVuelo=0;
+const publicar=async(cambios,nota,bien,motivo)=>{const x=traer('config');if(x.v)x.v={...x.v,cfg:mezclaCfg(x.v.cfg,cambios)};refrescar();enVuelo++;const r=await hacer('config-publicar',{cambios,nota,...(motivo?{motivo}:{})},{bien});enVuelo--;if(!enVuelo||!r)invalidar('config','auditoria');return r};
 /* Valor de una regla del juego: el publicado o, si nadie lo tocó, el de serie. */
 const serieDe=k=>{const[g,a]=k.split('.');return(g==='f'?FISICA:OBJETIVOS)[a][2]};
 const leer=k=>{const[g,a]=k.split('.');return cfgJ()[g]?.[a]??serieDe(k)};
 let _evo;const nomEvo=k=>(_evo??=new Map(CATALOGO.evolutivas.map(x=>[x.id.slice(2),x.nombre]))).get(k)||k;
+/* Pases de batalla: c:pase.<prémium 0-1>.<niveles>. */
+const envioPase=id=>{const m=/^c:pase\.([01])\.(\d{1,2})$/.exec(id);return m&&{p:m[1]==='1',n:+m[2]}};
+const nomPase=z=>[z.p&&'Pase de batalla prémium',z.n&&`${z.n} ${z.n===1?'nivel':'niveles'} del pase`].filter(Boolean).join(' y ');
 /* Fragmentos y niveles viajan como c:frag.arma.diseño.n y c:nivel.arma.diseño.n: es lo que acepta el servidor instalado. */
 const envioEvo=id=>{const m=/^c:(frag|nivel)\.(\w+)\.(\w+)\.(\d+)$/.exec(id);return m&&{k:m[1],evo:m[2]+':'+m[3],n:+m[4]}};
 /* Foto de una evolutiva (arma:diseño). La hoja de su clase se descarga una vez, cuando hace falta. */
 const HOJAS=new Map(),fotoLista=new Map();
 const evoI=(k,c='')=>{const n=CATALOGO.evoHoja[k.split(':')[0]],u=fotoLista.get(k);if(!u&&n!=null&&!HOJAS.has(n))HOJAS.set(n,fetch(`./assets/evolutivas/m-${n}.json`).then(r=>r.ok?r.json():Promise.reject(Error(r.status))).then(d=>{for(const q in d)fotoLista.set(q,d[q]);$$('img[data-evo]').forEach(e=>{const s=fotoLista.get(e.dataset.evo);if(s&&!e.src){e.src=s;e.classList.add('ok')}})}).catch(()=>{setTimeout(()=>HOJAS.delete(n),5000)}));return`<img data-evo="${h(k)}" alt="" class="evo ${c} ${u?'ok':''}" ${u?`src="${u}"`:''}>`};
-const nomDe=id=>{if(!id)return'';const p=id.split(':'),z=envioEvo(id);return z?z.k==='frag'?`${num(z.n)} fragmentos de ${nomEvo(z.evo)}`:`${nomEvo(z.evo)}, nivel ${z.n}`:p[0]==='v'?'Evolutiva: '+nomEvo(p[1]+':'+p[2]):p[0]==='g'?`${num(+p[3])} fragmentos de ${nomEvo(p[1]+':'+p[2])}`:id==='c:libre'?'Tinte libre':p[0]==='s'&&p[2]?`${item('s:'+p[2])?.nombre||p[2]}, ${item('w:'+p[1])?.nombre||p[1]}`:item(id)?.fam?`${item(id).fam}: ${item(id).nombre}`:item(id)?.nombre||id};
+const nomDe=id=>{if(!id)return'';const p=id.split(':'),z=envioEvo(id),pa=envioPase(id);return pa?nomPase(pa):id==='v:todas'?'Todas las evolutivas':p[0]==='v'&&p.length===2?'Evolutivas de '+(item('w:'+p[1])?.nombre||p[1]):z?z.k==='frag'?`${num(z.n)} fragmentos de ${nomEvo(z.evo)}`:`${nomEvo(z.evo)}, nivel ${z.n}`:p[0]==='v'?'Evolutiva: '+nomEvo(p[1]+':'+p[2]):p[0]==='g'?`${num(+p[3])} fragmentos de ${nomEvo(p[1]+':'+p[2])}`:id==='c:libre'?'Tinte libre':p[0]==='s'&&p[2]?`${item('s:'+p[2])?.nombre||p[2]}, ${item('w:'+p[1])?.nombre||p[1]}`:item(id)?.fam?`${item(id).fam}: ${item(id).nombre}`:item(id)?.nombre||id};
 const mantAhora=()=>{const m=cfgJ().mant;return m&&Date.now()<m.t+m.min*6e4?m:null};
 
 addEventListener('ojo:aviso',e=>{if(!sesion)return;const m={live:['config'],envio:['envios','movimientos','expediente','resumen'],solicitudes:['solicitudes','resumen'],moderacion:['reportes','expediente','resumen']}[e.detail?.tipo];if(m)repasar(...m)});

@@ -1,5 +1,5 @@
 /* Arranque: rutas, barra, búsqueda, atajos y bucle de dibujo. */
-const MENU=[['Operaciones',['panel','observatorio','partidas','jugadores','colas']],['Contenido',['recompensas','eventos','inventario','economia']],['Sistema',['servidor','infra','analitica','ajustes']],['Administración',['admins','auditoria']]];
+const MENU=[['Operaciones',['panel','observatorio','partidas','jugadores','colas']],['Contenido',['recompensas','pases','eventos','inventario','economia']],['Sistema',['servidor','infra','analitica','ajustes']],['Administración',['admins','auditoria']]];
 let _r='panel';const ruta=()=>{const r=location.hash.slice(1);return VISTAS[r]?r:_r};
 const irA=r=>{$('#app').classList.remove('abierto');_r=r;if(location.hash!=='#'+r)location.hash=r;else refrescar()};
 const peor=()=>{const l=servicios().map(x=>x.e);return l.includes('off')?'off':l.includes('re')?'re':l.includes('nd')?'nd':'ok'};

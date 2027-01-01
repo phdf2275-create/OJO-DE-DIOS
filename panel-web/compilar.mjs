@@ -19,6 +19,8 @@ writeFileSync(join(SAL, 'index.html'), readFileSync(join(AQUI, '../frontend/ui/s
 /* Secciones con permisos (versiones, contenido, terminal, equipo): se publican tal cual y se cargan después del panel. */
 cpSync(join(AQUI, 'armas'), join(SAL, 'assets/armas'), { recursive: true });
 cpSync(join(AQUI, 'evolutivas'), join(SAL, 'assets/evolutivas'), { recursive: true });
+cpSync(join(AQUI, 'mapas'), join(SAL, 'assets/mapas'), { recursive: true });
+mkdirSync(join(SAL, 'assets/juego3d')); cpSync(join(AQUI, 'juego3d/juego3d.js'), join(SAL, 'assets/juego3d/juego3d.js')); cpSync(join(AQUI, 'juego3d/img'), join(SAL, 'img'), { recursive: true });
 cpSync(join(AQUI, 'control'), join(SAL, 'assets/control'), { recursive: true });
 /* La pantalla de actualización es la misma del juego: la vista previa no puede quedarse atrás. */
 const PANTALLA = join(AQUI, 'actualizar'); cpSync(PANTALLA, join(SAL, 'assets/control/actualizar'), { recursive: true }); cpSync(join(AQUI, 'vendor'), join(SAL, 'assets/control/vendor'), { recursive: true });
