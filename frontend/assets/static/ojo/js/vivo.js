@@ -41,13 +41,20 @@ const envioEvo=id=>{const m=/^c:(frag|nivel)\.(\w+)\.(\w+)\.(\d+)$/.exec(id);ret
 /* Foto de una evolutiva (arma:diseño). La hoja de su clase se descarga una vez, cuando hace falta. */
 const HOJAS=new Map(),fotoLista=new Map();
 const evoI=(k,c='')=>{const n=CATALOGO.evoHoja[k.split(':')[0]],u=fotoLista.get(k);if(!u&&n!=null&&!HOJAS.has(n))HOJAS.set(n,fetch(`./assets/evolutivas/m-${n}.json`).then(r=>r.ok?r.json():Promise.reject(Error(r.status))).then(d=>{for(const q in d)fotoLista.set(q,d[q]);$$('img[data-evo]').forEach(e=>{const s=fotoLista.get(e.dataset.evo);if(s&&!e.src){e.src=s;e.classList.add('ok')}})}).catch(()=>{setTimeout(()=>HOJAS.delete(n),5000)}));return`<img data-evo="${h(k)}" alt="" class="evo ${c} ${u?'ok':''}" ${u?`src="${u}"`:''}>`};
-const nomDe=id=>{if(!id)return'';const p=id.split(':'),z=envioEvo(id),pa=envioPase(id);return pa?nomPase(pa):id==='v:todas'?'Todas las evolutivas':p[0]==='v'&&p.length===2?'Evolutivas de '+(item('w:'+p[1])?.nombre||p[1]):z?z.k==='frag'?`${num(z.n)} fragmentos de ${nomEvo(z.evo)}`:`${nomEvo(z.evo)}, nivel ${z.n}`:p[0]==='v'?'Evolutiva: '+nomEvo(p[1]+':'+p[2]):p[0]==='g'?`${num(+p[3])} fragmentos de ${nomEvo(p[1]+':'+p[2])}`:id==='c:libre'?'Tinte libre':p[0]==='s'&&p[2]?`${item('s:'+p[2])?.nombre||p[2]}, ${item('w:'+p[1])?.nombre||p[1]}`:item(id)?.fam?`${item(id).fam}: ${item(id).nombre}`:item(id)?.nombre||id};
+/* Experiencia: c:xp.<cantidad>. */
+const XP_NIVEL=2000,envioXp=id=>{const m=/^c:xp\.(\d{1,6})$/.exec(id);return m?+m[1]:0};
+const nomDe=id=>{if(!id)return'';if(envioXp(id))return`${num(envioXp(id))} XP`;const p=id.split(':'),z=envioEvo(id),pa=envioPase(id);return pa?nomPase(pa):id==='v:todas'?'Todas las evolutivas':p[0]==='v'&&p.length===2?'Evolutivas de '+(item('w:'+p[1])?.nombre||p[1]):z?z.k==='frag'?`${num(z.n)} fragmentos de ${nomEvo(z.evo)}`:`${nomEvo(z.evo)}, nivel ${z.n}`:p[0]==='v'?'Evolutiva: '+nomEvo(p[1]+':'+p[2]):p[0]==='g'?`${num(+p[3])} fragmentos de ${nomEvo(p[1]+':'+p[2])}`:id==='c:libre'?'Tinte libre':p[0]==='s'&&p[2]?`${item('s:'+p[2])?.nombre||p[2]}, ${item('w:'+p[1])?.nombre||p[1]}`:item(id)?.fam?`${item(id).fam}: ${item(id).nombre}`:item(id)?.nombre||id};
 const mantAhora=()=>{const m=cfgJ().mant;return m&&Date.now()<m.t+m.min*6e4?m:null};
 
 addEventListener('ojo:aviso',e=>{if(!sesion)return;const m={live:['config'],envio:['envios','movimientos','expediente','resumen'],solicitudes:['solicitudes','resumen'],moderacion:['reportes','expediente','resumen']}[e.detail?.tipo];if(m)repasar(...m)});
 
 /* ───── Partidas en directo ───── */
 const listaP=()=>traer('partidas').v?.partidas||[],listaS=()=>traer('partidas').v?.salas||[];
+/* Las que juegan personas por internet son las que importan; las de una persona contra bots en su equipo van aparte. En línea informa cada jugador de la sala: se enseña una vez. */
+const enLineaP=p=>!!p?.meta?.online;
+const realesP=()=>{const v=new Map();for(const p of listaP())if(enLineaP(p)){const a=v.get(p.meta.online);if(!a||p.id===U.sala)v.set(p.meta.online,p)}return[...v.values()]};
+const deBotsP=()=>listaP().filter(p=>!enLineaP(p));
+const gentePartida=p=>{const l=(p.meta?.actors||[]).filter(a=>a.h).map(a=>a.n);return l.length?l:p.jugadores?.map(j=>j.nombre)||[]};
 const modoP=m=>`${m?.train?'Entrenamiento':MODOS[m?.fmt]||m?.fmt||'—'}${m?.ranked?', clasificatoria':''}`;
 const nomArma=id=>item(id)?.nombre||'Sin arma';
 const _planos=new Map();
@@ -87,8 +94,11 @@ class SalaReal{
  /* Indicios, no pruebas: los mismos umbrales que usa el servidor. */
  riesgo(e){if(e.bot)return{p:0,why:[],m:null};const m=e.reacs.length?e.reacs.reduce((a,b)=>a+b)/e.reacs.length*1000:null,cab=e.aciertos?e.cabezas/e.aciertos*100:0,pr=e.tiros?e.aciertos/e.tiros*100:0,tope=leer('f.andar')*(1+leer('f.sprint')/100);let p=0;const why=[];if(m!=null&&m<120&&e.reacs.length>=4){p+=50;why.push(`Reacción media de ${m.toFixed(0)} ms`)}if(cab>55&&e.aciertos>=15){p+=25;why.push(`${cab.toFixed(0)} % de aciertos a la cabeza`)}if(pr>80&&e.tiros>=40){p+=15;why.push(`${pr.toFixed(0)} % de precisión`)}if(e.vmax>tope*2.6){p+=10;why.push(`Velocidad máxima de ${num(e.vmax,1)} m/s`)}return{p,why,m}}
 }
+/* Un mapa vacío con la misma forma que una partida: el lienzo 2D y el 3D lo dibujan igual, sin nadie dentro. */
+class MapaVacio{constructor(n){const d=PLANOS[n],p=planoDe(n);Object.assign(this,{id:'mapa:'+n,s:{meta:{map:n}},vacio:true,W:d.W,H:d.H,R:p?.R||[],plano:p?.c,ent:[],bajas:[],suc:[],foco:-1,tk:0,zx:d.W/2,zy:d.H/2,carga:{x:0,y:0},reg:{vida:100,eclipse:false}})}usa(){MW=this.W;MH=this.H}}
+let _mv=null;const mapaVisto=()=>{const l=Object.keys(PLANOS),n=l.includes(U.mapaVer)?U.mapaVer:l[0];if(_mv?.s.meta.map!==n){_mv=new MapaVacio(n);_mv.usa();AC.centrar(true)}_mv.usa();return _mv};
 const S_=()=>SALAS[U.sala];
 /* La sala elegida o la primera en curso. Una terminada se sigue pudiendo repasar mientras no se cambie de sala. */
-function salaViva(){const l=listaP();if(!S_()||(S_().fin&&!S_().q.length)){const s=l.find(x=>x.id===U.sala)||l[0];if(!s)return null;U.sala=s.id;SALAS[s.id]=new SalaReal(s);AC.centrar?.(true)}const S=S_(),s=l.find(x=>x.id===S.id);if(s){S.s={...S.s,jugadores:s.jugadores};S.meta({...S.s})}S.usa();return S}
+function salaViva(){const l=listaP();if(!S_()||(S_().fin&&!S_().q.length)){const s=l.find(x=>x.id===U.sala)||realesP()[0]||l[0];if(!s)return null;U.sala=s.id;SALAS[s.id]=new SalaReal(s);AC.centrar?.(true)}const S=S_(),s=l.find(x=>x.id===S.id);if(s){S.s={...S.s,jugadores:s.jugadores};S.meta({...S.s})}S.usa();return S}
 /* Qué parte de la respuesta obliga a repintar: en el Observatorio el lienzo ya se mueve solo. */
 const FIRMA={partidas:v=>ruta()==='observatorio'?JSON.stringify(v.partidas.map(p=>[p.id,p.jugadores.map(j=>j.nombre)])):JSON.stringify(v)};

@@ -160,6 +160,7 @@ td.mono,td .mono,td.d,td.tenue{white-space:nowrap}td.peq.tenue{white-space:norma
 .obs .cab select{width:auto;max-width:350px}
 .obs .lat{grid-column:2;grid-row:2/4;overflow:auto;display:flex;flex-direction:column;gap:14px;border-radius:8px}
 .obs .lat .p{flex:none}.obs>.p:nth-child(3)>header{padding-block:6px}.obs>.p:nth-child(3)>.cu{padding-block:8px}
+.obs.solo{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);min-height:480px}.mapas{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px;border-top:1px solid var(--linea)}
 .mapa{position:relative;flex:1;min-height:260px;background:#0A0E16;overflow:hidden;touch-action:none}
 .mapa canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .capa{position:absolute;display:flex;gap:6px;flex-wrap:wrap;z-index:2}
