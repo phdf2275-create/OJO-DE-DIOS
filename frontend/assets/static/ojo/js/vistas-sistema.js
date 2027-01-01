@@ -33,7 +33,7 @@ const iso=t=>{const d=new Date(t);return`${d.getFullYear()}-${dos(d.getMonth()+1
 
 /* ───── Ajustes en caliente ───── */
 const CORTES=[['tienda','Tiendas pausadas','Nadie puede comprar ni canjear'],['clasif','Clasificatorias pausadas','Cierra las partidas con puntos de rango'],['item','Artículo con fallos bloqueado','Lo desactiva en el juego al momento'],['lectura','Nube en solo lectura','Nadie puede guardar cambios'],['three','Motor Three.js forzado','Reserva si falla Bevy o WebGPU'],['antitrampas','Antitrampas en pausa','Deja de medir señales en las partidas']];
-const CAMPOS=[['dano','Daño',1,400],['rpm','Cadencia',10,1500],['carg','Cargador',1,200],['rec','Recarga s',.1,10],['caida','Caída %',0,100],['cab','Cabeza ×',1,5]],NO_MELEE=['carg','rec','caida'];
+const CAMPOS=[['dano','Daño',1,400],['rpm','Cadencia',10,1500],['carg','Cargador',1,200],['rec','Recarga s',.1,10],['caida','Caída %',0,100],['cab','Cabeza ×',1,5],['prec','Precisión',0,100],['alc','Alcance m',.5,400],['mov','Movilidad %',40,160],['ret','Retroceso %',0,400]],NO_MELEE=['carg','rec','caida','prec','ret'];
 Object.assign(U,{ht:'armas',hq:'',hc:''});
 const prueba=()=>cfgJ().prueba?.c||C0;
 const nomK=k=>{const[g,a,b]=k.split('.');return g==='a'?`${item('w:'+a)?.nombre||a}: ${CAMPOS.find(c=>c[0]===b)?.[1]||b}`:(g==='f'?FISICA:OBJETIVOS)[a]?.[0]||k};

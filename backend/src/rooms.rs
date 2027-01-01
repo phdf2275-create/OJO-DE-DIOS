@@ -14,7 +14,7 @@ use std::{
     sync::{Mutex, MutexGuard},
 };
 
-const MAPS: [&str; 4] = ["Estación 07", "Fortaleza del Cañón", "Metrópolis en Ruinas", "Mina de Cristal"];
+const MAPS: [&str; 7] = ["Estación 07", "Fortaleza del Cañón", "Metrópolis en Ruinas", "Mina de Cristal", "Arena Palacio", "El Gran Navío", "Aeropuerto Internacional"];
 const CATS: [&str; 7] = ["melee", "pistola", "escopeta", "subfusil", "rifle", "franco", "explosivo"];
 const PRIVACY: [&str; 4] = ["publica", "amigos", "codigo", "lista"];
 /// Sin señales durante este tiempo, el jugador sale de la sala. Un navegador en segundo plano sólo avisa una vez por minuto.

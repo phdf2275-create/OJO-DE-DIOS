@@ -11,7 +11,7 @@ const EN_LINEA = 90_000, PARTIDA_IDA = 30_000, MIRANDO = 12_000, CUADROS = [120,
 /** Permiso que pide cada parte de la configuración en vivo. */
 export const PERMISO_SECCION = { arma: 'ajustes', f: 'ajustes', o: 'ajustes', prueba: 'ajustes', items: 'contenido', eco: 'contenido', eventos: 'contenido', aviso: 'contenido', corte: 'emergencia', itemCrash: 'emergencia', colas: 'emergencia', mant: 'infra', secciones: 'emergencia', mapas: 'emergencia', reglas: 'ajustes' };
 /** Mapas que conoce el juego (frontend/game/live/secciones.js). */
-export const MAPAS = ['estacion-07', 'fortaleza-del-canon', 'metropolis-en-ruinas', 'mina-de-cristal', 'arena-palacio', 'campo-dunas'];
+export const MAPAS = ['estacion-07', 'fortaleza-del-canon', 'metropolis-en-ruinas', 'mina-de-cristal', 'arena-palacio', 'gran-navio', 'aeropuerto-internacional', 'campo-dunas'];
 /** Sin estas pantallas no se podría jugar: se apagan sus partes, no ellas. */
 const FIJAS = new Set(['login', 'partida']);
 /** Lo que todo jugador lleva de serie: si se desactivara, el juego no tendría con qué sustituirlo. */
