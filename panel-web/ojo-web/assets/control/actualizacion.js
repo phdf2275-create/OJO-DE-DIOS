@@ -1,5 +1,5 @@
 // Pantalla de actualización (31 Update): interruptor general, bloqueo y diapositivas con imagen o GIF. Se ve antes del inicio de sesión.
-import { O, K, boton, chip, campo, icono, aviso, pedir, puede, traer, espera, hacer, registrar, invalidar, imagenDe, etiqueta, area, base64, confirmar } from './nucleo.js';
+import { O, K, boton, chip, campo, icono, aviso, pedir, puede, traer, espera, hacer, registrar, invalidar, imagenDe, etiqueta, area, base64, confirmar, deJuego } from './nucleo.js';
 const S = O.H.pan = { l: null, rev: -1, sucio: false, sube: false };
 const nueva = () => ({ activa: true, etiqueta: 'Novedad', titulo: '', texto: '', destacada: false, ms: 6000, sha: null });
 const mia = () => { const v = traer('pantalla').v; if (v && (!S.sucio || !S.l) && S.rev !== v.rev) { S.l = structuredClone(v.laminas); S.rev = v.rev; S.sucio = false; } return v; };
@@ -7,7 +7,7 @@ const interruptor = (on, id, t, d, off) => `<div class="caja f s"><span class="c
 
 registrar('actualizacion', { t: 'Pantalla de actualización', s: 'Contenido', i: 'amplia', render(r) {
   const x = traer('pantalla'), v = mia(), f = puede('ota'); if (!v) { r.innerHTML = `<div class="v"><section class="p col12"><div class="cu">${espera(x)}</div></section></div>`; return; }
-  const n = S.l.length, V = traer('versiones').v?.lista, pub = V?.find(z => z.estado === 'publicada');
+  const n = S.l.length, V = traer('versiones').v && deJuego(traer('versiones').v.lista), pub = V?.find(z => z.estado === 'publicada');
   const falta = V && !pub ? `<section class="p col12"><div class="nota mal"><span class="crece"><b>Todavía no hay ninguna versión publicada, así que a los jugadores no les sale nada.</b> Las diapositivas sólo acompañan a una versión: sube el .exe nuevo en Actualizaciones y publícalo.</span>${boton('Ir a Actualizaciones', 'ir', { id: 'versiones', c: 'oro' })}</div></section>` : pub ? `<section class="p col12"><div class="nota"><span class="crece">Versión publicada: <b>${K(pub.version)}</b>. La ven quienes tengan una anterior.</span>${boton('Ver versiones', 'ir', { id: 'versiones', c: 'mini' })}</div></section>` : '';
   r.innerHTML = `<div class="v" style="grid-template-rows:auto">${falta}<section class="p col12"><header><h2>${icono('mega')}Módulo de actualización</h2></header><div class="cu g2">${interruptor(v.activa, 'activa', 'Módulo encendido', 'Apagado, nadie ve la pantalla y todos entran directo al juego, aunque haya una versión publicada.', !f)}${interruptor(v.bloqueo, 'bloqueo', 'Obligar a actualizar', 'Encendido, nadie puede omitir la versión publicada. Cada versión también puede obligar por su cuenta.', !f)}</div></section>
   <section class="p col7"><header><h2>${icono('capas')}Diapositivas</h2><div class="fin">${S.sucio ? chip('Sin publicar', 'oro') : ''}${boton('Añadir', 'panMas', { i: 'mas', off: !f || n >= 20 })}${boton('Publicar', 'panGuarda', { c: 'oro', off: !f || !S.sucio })}</div></header><div class="cu pila" data-s="pan">
@@ -23,7 +23,7 @@ globalThis.bsrPuente = w => {
   const m = document.getElementById('panPrevia'); if (!m || w !== m.contentWindow) return null;
   let fn = () => {}, mb = 0, t = 0; const total = 48, para = () => clearInterval(t), anda = () => { para(); t = setInterval(() => { mb = Math.min(total, mb + 1.4); fn({ type: 'progress', mb, speed: 14 }); if (mb >= total) { para(); fn({ type: 'verify', pct: 60 }); setTimeout(() => fn({ type: 'done' }), 900); } }, 100); };
   w.addEventListener('pagehide', para);
-  const v = traer('versiones').v?.lista.find(x => x.estado === 'publicada' || x.estado === 'borrador');
+  const v = deJuego(traer('versiones').v?.lista ?? []).find(x => x.estado === 'publicada' || x.estado === 'borrador');
   return { laminas: (S.l ?? []).filter(s => s.activa && s.titulo).map(s => ({ ...s, img: s.sha ? imagenDe(s.sha) : null })), updater: { info: { version: v?.version ?? '0.0.0', totalMB: total, region: 'Vista previa', ping: '—', obligatoria: traer('pantalla').v?.bloqueo || v?.doc.obligatoria || false, titulo: v?.doc.titulo, notas: v?.doc.notas, cta: v?.doc.cta }, on: f => { fn = f; }, start() { mb = 0; anda(); }, pause: para, resume: anda, retry: anda } };
 };
 const ver = () => { const m = document.getElementById('panPrevia'); if (m) m.src = new URL('./actualizar/index.html', import.meta.url).href; };
@@ -31,7 +31,7 @@ const toca = () => { S.sucio = true; O.We(); };
 Object.assign(O.$t, {
   panVista: ver, panMas() { S.l.push(nueva()); toca(); }, panVe(i) { S.l[i].activa = !S.l[i].activa; toca(); }, panOro(i) { S.l[i].destacada = !S.l[i].destacada; toca(); }, panQuita(i) { S.l.splice(i, 1); toca(); },
   panSube(i) { i = +i; [S.l[i - 1], S.l[i]] = [S.l[i], S.l[i - 1]]; toca(); }, panBaja(i) { O.$t.panSube(+i + 1); },
-  async panGuarda() { const r = await hacer('pantalla-guardar', { laminas: S.l }, { bien: traer('versiones').v?.lista.some(z => z.estado === 'publicada') ? 'Diapositivas publicadas.' : 'Diapositivas guardadas. Se verán cuando publiques una versión en Actualizaciones.' }); if (r) { S.sucio = false; S.rev = -1; invalidar('pantalla', 'auditoria'); } },
+  async panGuarda() { const r = await hacer('pantalla-guardar', { laminas: S.l }, { bien: deJuego(traer('versiones').v?.lista ?? []).some(z => z.estado === 'publicada') ? 'Diapositivas publicadas.' : 'Diapositivas guardadas. Se verán cuando publiques una versión en Actualizaciones.' }); if (r) { S.sucio = false; S.rev = -1; invalidar('pantalla', 'auditoria'); } },
   panOn(k) { const v = traer('pantalla').v, on = !v[k], f = () => hacer('pantalla-guardar', { [k]: on }, { bien: 'Cambio publicado.', refrescar: ['pantalla', 'auditoria'] });
     if (k === 'activa' && !on) return confirmar('Apagar el módulo de actualización', '<p>Nadie verá la pantalla ni recibirá versiones nuevas hasta que lo enciendas. Quien la tenga abierta entra al juego.</p>', 'Apagar', f);
     if (k === 'bloqueo' && on) return confirmar('Obligar a actualizar', '<p>Quien no tenga la versión publicada no podrá entrar sin instalarla.</p>', 'Obligar', f, 'oro'); f(); },

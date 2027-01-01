@@ -9,6 +9,8 @@ export const NOMBRE_ROL = { super_admin: 'Superadministrador', admin: 'Administr
 export const fecha = t => t ? new Date(t).toLocaleString('es-ES', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
 export const mb = n => n == null ? '—' : n >= 1048576 ? (n / 1048576).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' MB' : Math.ceil(n / 1024) + ' KB';
 export const imagenDe = sha => `${API}/v1/contenido/imagen/${sha}`;
+/** Los parches (0.0.N) comparten lista con las versiones del juego, pero tienen su propia sección. */
+export const deParche = v => v.canal === 'hotfix' && /^0\.0\.\d+$/.test(v.version), deJuego = l => l.filter(v => !deParche(v));
 export const vacio = t => `<p class="vacio">${t}</p>`;
 export const etiqueta = (id, t, html) => `<div class="campo"><span><label for="${id}">${t}</label></span>${html}</div>`;
 export const area = (id, v, { filas = 4, ph = '', e = '', max = 4000, et = '' } = {}) => `<textarea class="c" id="${id}" rows="${filas}" maxlength="${max}" placeholder="${K(ph)}" ${et ? `aria-label="${K(et)}"` : ''} ${e ? `data-e="${e}"` : ''}>${K(v)}</textarea>`;
