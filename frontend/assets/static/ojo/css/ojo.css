@@ -31,7 +31,7 @@ svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .marca small{color:var(--oro);font:500 12px/14px var(--ui);white-space:nowrap}
 .menu{flex:1;overflow:auto;padding:10px 12px}
 .menu h3{font:500 12px/16px var(--ui);color:var(--tenue);padding:12px 10px 6px}
-.menu a{display:flex;align-items:center;gap:12px;height:36px;padding:0 10px;border:1px solid transparent;border-radius:6px;color:#A9B3C3;text-decoration:none;white-space:nowrap;transition:background .1s ease-out,color .1s ease-out}
+.menu a{display:flex;align-items:center;gap:11px;height:36px;padding:0 7px 0 10px;font-size:13.5px;border:1px solid transparent;border-radius:6px;color:#A9B3C3;text-decoration:none;white-space:nowrap;transition:background .1s ease-out,color .1s ease-out}
 .menu a:hover{background:var(--alto);color:var(--tinta)}
 .menu a.on{background:var(--oro-f);border-color:var(--oro);color:var(--oro-c)}
 .menu a .n{margin-left:auto;background:var(--rojo-f);color:var(--rojo-c);border-radius:99px;padding:0 7px;font:500 12px/18px var(--mono)}
@@ -155,7 +155,7 @@ td.mono,td .mono,td.d,td.tenue{white-space:nowrap}td.peq.tenue{white-space:norma
 #pista b{font-family:var(--mono);font-weight:500}
 
 /* — Observatorio — */
-.obs{grid-template-columns:minmax(0,1fr) 336px;grid-template-rows:auto minmax(300px,1fr) auto;height:100%;min-height:760px;align-content:stretch}
+.obs{grid-template-columns:minmax(0,1fr) 384px;grid-template-rows:auto minmax(300px,1fr) auto;height:100%;min-height:760px;align-content:stretch}
 .obs .cab{grid-column:1/-1;flex-direction:row;align-items:center;gap:8px;padding:9px 14px;flex-wrap:wrap}
 .obs .cab select{width:auto;max-width:350px}
 .obs .lat{grid-column:2;grid-row:2/4;overflow:auto;display:flex;flex-direction:column;gap:14px;border-radius:8px}
@@ -188,7 +188,7 @@ td.mono,td .mono,td.d,td.tenue{white-space:nowrap}td.peq.tenue{white-space:norma
 @media(min-width:1024px) and (max-width:1279px){#app:not(.abierto){grid-template-columns:72px minmax(0,1fr)}#app:not(.abierto) #lado .oc{display:none}#app:not(.abierto) .menu a{justify-content:center}#app:not(.abierto) .marca{justify-content:center;padding:0}#app:not(.abierto) .menu h3{height:1px;padding:0;margin:10px 6px;background:var(--linea);overflow:hidden}}
 @media(min-width:1280px){#app.cerrado{grid-template-columns:72px minmax(0,1fr)}#app.cerrado #lado .oc{display:none}#app.cerrado .menu a{justify-content:center}#app.cerrado .marca{justify-content:center;padding:0}#app.cerrado .menu h3{height:1px;padding:0;margin:10px 6px;background:var(--linea);overflow:hidden}}
 @media(max-width:1400px){.oc2{display:none}}
-@media(max-width:1180px){.obs{grid-template-columns:minmax(0,1fr) 300px}.foco{grid-template-columns:repeat(4,1fr)}.foco>:last-child{grid-column:1/-1}}
+@media(max-width:1180px){.obs{grid-template-columns:minmax(0,1fr) 340px}.foco{grid-template-columns:repeat(4,1fr)}.foco>:last-child{grid-column:1/-1}}
 @media(max-width:1023px){
 #app{grid-template-columns:minmax(0,1fr)}#lado{position:fixed;inset:0 auto 0 0;width:260px;display:none}#app.abierto #lado{display:flex}
 #app.abierto::after{content:"";position:fixed;inset:0;background:rgba(4,6,10,.7);z-index:29}
@@ -309,4 +309,4 @@ tr.nuevo td{animation:nuevo 2.4s ease-out}@keyframes nuevo{0%{background:rgba(21
 
 .carta img.evo{object-fit:contain;aspect-ratio:26/16}.galeria.cuenta{grid-template-columns:repeat(auto-fill,minmax(132px,1fr));max-height:420px;overflow:auto}.carta.fija:hover{transform:none}.carta.fija{cursor:default}
 /* Mandos de la partida: el rótulo cabe siempre en su botón y las pestañas no se cortan. */
-.seg{flex-shrink:0}#oRel .b,#oCong .b,.g2:has(#oRel) .b{min-width:0;padding-inline:8px;gap:6px;white-space:normal;line-height:1.15}
+.seg{flex-shrink:0}.g2:has(#oRel) .b{width:100%;min-width:0;min-height:36px;padding-inline:8px;gap:6px;white-space:nowrap}
