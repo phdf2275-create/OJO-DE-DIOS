@@ -13,7 +13,8 @@ const deci=id=>{const t=val(id).trim();return t===''?NaN:Number(t.replace(',','.
 const deSerie=e=>e.tagName==='SELECT'?(e.options[Math.max(0,[...e.options].findIndex(o=>o.defaultSelected))]?.value??''):e.defaultValue;
 const vacia=(...ids)=>ids.forEach(i=>{const e=document.getElementById(i);if(e)e.value=deSerie(e)});
 const motivoOk=m=>[...m].length>=4||(aviso('Escribe un motivo de al menos 4 caracteres.','mal'),false);
-const conMotivo=(tit,cuerpo,si,f,o={})=>formulario(tit,cuerpo+campo('Motivo',inp('mMotivo','',{ph:'Queda guardado en la auditoría'})),si,()=>{const m=val('mMotivo').trim();return motivoOk(m)?f(m):false},{c:'rojo',...o});
+/* `libre`: el motivo se puede dejar en blanco (órdenes en vivo). En lo demás el servidor lo exige. */
+const conMotivo=(tit,cuerpo,si,f,{libre,...o}={})=>formulario(tit,cuerpo+campo(libre?'Motivo (opcional)':'Motivo (mínimo 4 letras)',inp('mMotivo','',{ph:'Queda guardado en la auditoría'})),si,()=>{const m=val('mMotivo').trim();return libre||motivoOk(m)?f(m):false},{c:'rojo',...o});
 const cant=(d,o)=>[[d,'Diamantes','c-azul'],[o,'Oro','c-oro']].filter(x=>x[0]).map(([n,u,c])=>`<span class="${c} mono">${n>0?'+':''}${num(n)} ${u}</span>`).join(' ')||'—';
 const cuando=t=>t?`${fecha(t)}, ${hora(t)}`:'—';
 

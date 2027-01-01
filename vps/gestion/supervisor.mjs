@@ -66,7 +66,7 @@ async function start(j) {
   } catch (e) { log(j.name,e.message); return schedule(j); }
   j.proc = p;
   if(j.name !== 'caddy') p.on('message', m=>{
-    const permitidos=j.name==='api'?['respuesta','expulsar']:['presencia','solicitud'];
+    const permitidos=j.name==='api'?['respuesta','expulsar','orden']:['presencia','solicitud'];
     if(!m || !permitidos.includes(m.ojo) || p!==j.proc)return;
     const otro=jobs.find(x=>x.name===(j.name==='api'?'multiplayer':'api'))?.proc;
     if(otro?.connected)otro.send(m,()=>{});

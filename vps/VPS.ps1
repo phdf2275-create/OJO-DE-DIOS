@@ -265,7 +265,7 @@ switch ($Accion) {
         if (($actual.base -ne $base) -or ($actual.caddy -ne $caddy)) { throw 'La tarea usa rutas diferentes. No se modifica.' }
         $known = (Get-FileHash -LiteralPath $supervisor).Hash
         $newHash = (Get-FileHash -LiteralPath (Join-Path $source 'supervisor.mjs')).Hash
-        if (($known -ne '3763f87f5983ff9be5a9cdff8e9f3550cb2022fd3b445c10981fab0975cb0b24') -and ($known -ne '6902a8044a52f3aead0e0599dee5658623771b56b7137a43455693892b7d5dfe') -and ($known -ne $newHash)) {
+        if (($known -ne '3763f87f5983ff9be5a9cdff8e9f3550cb2022fd3b445c10981fab0975cb0b24') -and ($known -ne '6902a8044a52f3aead0e0599dee5658623771b56b7137a43455693892b7d5dfe') -and ($known -ne 'b53570f48e8b845c9aa745a5c5e473364283651f60377e9866b3ae64926420fc') -and ($known -ne $newHash)) {
             throw 'Supervisor distinto de HDF-Reparado. Se conserva la version instalada.'
         }
         Invoke-Checked $nodeExe @((Join-Path $PSScriptRoot 'comprobar.mjs'))

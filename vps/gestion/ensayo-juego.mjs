@@ -24,7 +24,9 @@ try{
   const lanzar=(f,env)=>{const p=spawn(process.execPath,[path.join(raiz,'HDF-SERVER',f)],{windowsHide:true,stdio:['ignore','pipe','pipe','ipc'],env:{...process.env,NODE_OPTIONS:'',...env}});for(const s of [p.stdout,p.stderr])s.on('data',d=>registro+=d);return p;};
   api=lanzar('api.mjs',{PUERTO:String(puerto),ANFITRION:'127.0.0.1',DATOS:datos,CABECERA_IP:'x-forwarded-for',ORIGENES:'http://tauri.localhost',OJO_CONFIG:path.join(priv,'ojo-acceso.json')});
   relay=lanzar('multiplayer.mjs',{MP_PUERTO:String(pWs),MP_DRENAJE:'300'});
-  api.on('message',m=>relay.connected&&relay.send(m));relay.on('message',m=>api.connected&&api.send(m));
+  // Mismo filtro que el supervisor de la VPS: lo que él no deja pasar no llega, y aquí tampoco.
+  const [,deApi,deSalas]=/permitidos=j\.name==='api'\?(\[[^\]]*\]):(\[[^\]]*\])/.exec(fs.readFileSync(path.join(raiz,'gestion','supervisor.mjs'),'utf8')).map((x,i)=>i?JSON.parse(x.replaceAll("'",'"')):x);
+  api.on('message',m=>deApi.includes(m?.ojo)&&relay.connected&&relay.send(m));relay.on('message',m=>deSalas.includes(m?.ojo)&&api.connected&&api.send(m));
   await hasta(()=>fetch(url+'/health').then(r=>r.ok,()=>false),'API. '+registro);
 
   const cab=(token,ip='10.0.0.1')=>({'Content-Type':'application/json','x-forwarded-for':ip,...(token?{Authorization:'Bearer '+token}:{})});
@@ -136,7 +138,7 @@ try{
   const pub=c=>op(ad,{op:'config-publicar',cambios:c}),vivo=async()=>(await J(null,'/v1/live',undefined,'GET')).cfg;
   await bien(ad,{op:'config-publicar',cambios:{secciones:{'tienda':false,'ajustes.sonido':false},mapas:{'arena-palacio':false}}});let V=await vivo();assert.equal(V.secciones.tienda,false);assert.equal(V.mapas['arena-palacio'],false);
   await bien(ad,{op:'config-publicar',cambios:{secciones:{tienda:null}}});V=await vivo();assert.ok(!('tienda' in V.secciones)&&V.secciones['ajustes.sonido']===false);
-  for(const m of [{secciones:{'<x>':false}},{secciones:{login:false}},{mapas:{'no-existe':false}},{mapas:{'estacion-07':false,'fortaleza-del-canon':false,'metropolis-en-ruinas':false,'mina-de-cristal':false}},{reglas:{sala:64}},{reglas:{accesorios:'x'}},{reglas:{otra:1}},{eco:{tasa:0}}])assert.equal((await pub(m)).s,400,JSON.stringify(m));
+  for(const m of [{secciones:{'<x>':false}},{secciones:{login:false}},{mapas:{'no-existe':false}},{mapas:{'estacion-07':false,'fortaleza-del-canon':false,'metropolis-en-ruinas':false,'mina-de-cristal':false,'gran-navio':false,'aeropuerto-internacional':false}},{reglas:{sala:64}},{reglas:{accesorios:'x'}},{reglas:{otra:1}},{eco:{tasa:0}}])assert.equal((await pub(m)).s,400,JSON.stringify(m));
   await bien(ad,{op:'config-publicar',cambios:{secciones:null,mapas:null}});ok('Pestañas, secciones y mapas se apagan y encienden; el servidor rechaza lo que dejaría el juego sin entrada o sin mapas.');
 
   const C=await crear('Celia');C.pid=(await fila('Celia')).pid;const g1=(await J(C.token,'/v1/live/me',{})).grants;assert.deepEqual(g1.map(g=>[g.kind,g.gold,g.coins]),[['buzon',500,0]]);assert.equal((await J(C.token,'/v1/live/me',{})).grants.length,1);
