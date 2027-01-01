@@ -85,7 +85,7 @@ class SalaReal{
   for(let i=this.bajas.length;i<b.bajas.length;i++){const k=b.bajas[i],a=this.ent[k.a],v=this.ent[k.v],w=item('w:'+k.w),como=k.how?mayus(String(k.how)):'Sin datos';if(!v){this.bajas.push(null);continue}this.bajas.push({tk:Math.round(k.t*HZ),a:k.a,v:k.v,an:a?.nombre||'—',vn:v.nombre,arma:w?.nombre||como,dist:k.dist||0,cabeza:!!k.head,mult:w?.s?.cab||1,dano:Math.round(k.dmg||0),reac:k.react==null?null:k.react/1000,como:k.head?'Tiro a la cabeza':como,sos:k.react!=null&&k.react<120});this.suceso(`${a?.nombre||'—'} › ${v.nombre}${k.head?' (cabeza)':''}`,a?.eq?'rojo':'azul',k.t)}
   if(l.over)this.cerrar()}
  get bj(){return this.bajas.filter(Boolean)}
- cerrar(){if(!this.fin){this.fin='Partida terminada';VISTAS.observatorio.lento(true)}}
+ cerrar(){if(!this.fin){this.fin='Partida terminada';this.finT=Date.now();VISTAS.observatorio.lento(true)}}
  suceso(t,c='',s){this.suc.push({tk:s==null?this.tk:Math.round(s*HZ),t,c});if(this.suc.length>300)this.suc.shift()}
  /* En directo se reproduce algo más de un segundo por detrás, para moverse sin saltos entre dos muestras. */
  directo(dt){const m=this.tk/HZ-1.3;if(!this.t||Math.abs(m-this.t)>6)this.t=m;if(!this.pausada&&!this.fin)this.t+=dt*(1+lim((m-this.t)*.35,-.5,.5));else this.t=Math.min(this.tk/HZ,this.t+dt);return Math.max(0,this.t*HZ)}
@@ -99,7 +99,7 @@ class SalaReal{
 class MapaVacio{constructor(n){const d=PLANOS[n],p=planoDe(n);Object.assign(this,{id:'mapa:'+n,s:{meta:{map:n}},vacio:true,W:d.W,H:d.H,R:p?.R||[],plano:p?.c,ent:[],bajas:[],suc:[],foco:-1,tk:0,zx:d.W/2,zy:d.H/2,carga:{x:0,y:0},reg:{vida:100,eclipse:false}})}usa(){MW=this.W;MH=this.H}}
 let _mv=null;const mapaVisto=()=>{const l=Object.keys(PLANOS),n=l.includes(U.mapaVer)?U.mapaVer:l[0];if(_mv?.s.meta.map!==n){_mv=new MapaVacio(n);_mv.usa();AC.centrar(true)}_mv.usa();return _mv};
 const S_=()=>SALAS[U.sala];
-/* La sala elegida o la primera en curso. Una terminada se sigue pudiendo repasar mientras no se cambie de sala. */
-function salaViva(){const l=listaP();if(!S_()||(S_().fin&&!S_().q.length)){const s=l.find(x=>x.id===U.sala)||realesP()[0]||l[0];if(!s)return null;U.sala=s.id;SALAS[s.id]=new SalaReal(s);AC.centrar?.(true)}const S=S_(),s=l.find(x=>x.id===S.id);if(s){S.s={...S.s,jugadores:s.jugadores};S.meta({...S.s})}S.usa();return S}
+/* La sala elegida o la primera en curso. Una terminada se sigue pudiendo repasar; si nadie la está repasando, al minuto se pasa a otra en curso. */
+function salaViva(){const l=listaP(),v=S_(),pasada=v?.fin&&U.cur==null&&Date.now()-v.finT>6e4&&l.some(x=>x.id!==v.id);if(!v||pasada||(v.fin&&!v.q.length)){if(pasada)delete SALAS[v.id];const s=(!pasada&&l.find(x=>x.id===U.sala))||realesP()[0]||l[0];if(!s)return null;U.sala=s.id;SALAS[s.id]=new SalaReal(s);AC.centrar?.(true)}const S=S_(),s=l.find(x=>x.id===S.id);if(s){S.s={...S.s,jugadores:s.jugadores};S.meta({...S.s})}S.usa();return S}
 /* Qué parte de la respuesta obliga a repintar: en el Observatorio el lienzo ya se mueve solo. */
 const FIRMA={partidas:v=>ruta()==='observatorio'?JSON.stringify(v.partidas.map(p=>[p.id,p.jugadores.map(j=>j.nombre)])):JSON.stringify(v)};
