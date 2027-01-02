@@ -16,9 +16,9 @@ export function precioDe(id, cfg = {}) {
 const obj = v => v !== null && typeof v === 'object' && !Array.isArray(v) ? v : {}, nivel = v => Math.min(5, Math.max(1, Math.trunc(Number(v)) || 1));
 /** Lo que cuestan las mejoras que aparecen entre dos perfiles: niveles de pieza del Taller (oro), evolutivas nuevas y sus niveles (diamantes). */
 export function mejoras(antes, despues, cfg = {}) {
-  const a = obj(antes), z = obj(despues); let oro = 0, diamantes = 0;
-  for (const [w, m] of Object.entries(obj(obj(z.armory).mods))) for (const [k, n] of Object.entries(obj(obj(m).lv))) for (let i = nivel(obj(obj(obj(obj(a.armory).mods)[w]).lv)[k]); i < nivel(n); i++) oro += PRECIOS.piezas[i];
-  for (const [id, e] of Object.entries(obj(obj(z.evo).own))) { const v = obj(obj(a.evo).own)[id]; if (!v) diamantes += precioDe('v:' + id, cfg)?.precio ?? 0; for (let i = nivel(v?.lv) + 1; i <= nivel(obj(e).lv); i++) diamantes += PRECIOS.evolutivas[i]; }
+  const a = obj(antes), z = obj(despues), suyo = (k, b) => { const p = cfg.items?.[k]?.precio; return Number.isFinite(p) ? p : b; }; let oro = 0, diamantes = 0;
+  for (const [w, m] of Object.entries(obj(obj(z.armory).mods))) for (const [k, n] of Object.entries(obj(obj(m).lv))) for (let i = nivel(obj(obj(obj(obj(a.armory).mods)[w]).lv)[k]); i < nivel(n); i++) oro += suyo('c:taller' + (i + 1), PRECIOS.piezas[i]);
+  for (const [id, e] of Object.entries(obj(obj(z.evo).own))) { const v = obj(obj(a.evo).own)[id]; if (!v) diamantes += precioDe('v:' + id, cfg)?.precio ?? 0; for (let i = nivel(v?.lv) + 1; i <= nivel(obj(e).lv); i++) diamantes += suyo('c:evonivel' + i, PRECIOS.evolutivas[i]); }
   return { oro, diamantes };
 }
 /**

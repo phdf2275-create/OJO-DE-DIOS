@@ -3,7 +3,7 @@ import { sha } from './base.mjs';
 
 /** Lo que el juego trae de serie. El panel sólo guarda diferencias; borrar un cambio devuelve el original. */
 export const SERIE = {
-  modo: [['duelo-tactico', 'Duelo táctico', '4v4'], ['escaramuza', 'Escaramuza', '2v2'], ['batalla-total', 'Batalla total', '6v6'], ['todos-contra-todos', 'Todos contra todos', 'Libre'], ['operacion-eclipse', 'Operación Eclipse', 'Evento'], ['duelo-4v4', 'Duelo 4v4', '4v4']],
+  modo: [['duelo-tactico', 'Duelo táctico', '4v4'], ['escaramuza', 'Escaramuza', '2v2'], ['batalla-total', 'Batalla total', '5v5'], ['todos-contra-todos', 'Todos contra todos', 'Libre'], ['operacion-eclipse', 'Operación Eclipse', 'Evento'], ['duelo-4v4', 'Duelo 4v4', '4v4']],
   evento: [['operacion-eclipse', 'Operación Eclipse', 'Temporada'], ['zona-cero', 'Zona cero', 'Escuadrón'], ['fiebre-xp', 'Fiebre de XP', 'Bonificación'], ['torneo-2v2', 'Torneo 2v2', 'Competitivo'], ['fin-de-semana-x2', 'Fin de semana ×2', 'Bonificación'], ['desafio-precision', 'Desafío de Precisión', 'Individual'], ['asalto-medianoche', 'Asalto de medianoche', 'Próximamente'], ['incursion-solar', 'Incursión Solar', 'Próximamente'], ['protocolo-alba', 'Protocolo Alba', 'Pasado'], ['asedio-orbital', 'Asedio Orbital', 'Pasado']],
 };
 /** Medidas de un WebP leyendo sólo su cabecera (VP8, VP8L y VP8X). */

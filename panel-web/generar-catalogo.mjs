@@ -9,8 +9,8 @@ import { exportar } from './mapas3d.mjs';
 const AQUI = dirname(fileURLToPath(import.meta.url)), RAIZ = resolve(process.argv[2] ?? join(AQUI, '..', 'frontend'));
 if (!existsSync(join(RAIZ, 'game/cosmetics/themes.js'))) throw Error('Indica la carpeta «frontend» del juego completo: este repositorio sólo guarda una parte.');
 const SUST = {
-  'emote-moves': 'export const MOVES={},MOVE_DEFAULT={dur:1,key:0};',
-  'live.js': 'export const onLive=()=>{},priceOf=(k,b)=>b,currencyOf=(k,b)=>b,isHidden=()=>false,isOff=()=>false,skinOff=()=>false,cut=()=>false,tune=(k,b)=>b,rule=(k,b)=>b,mapsOn=l=>[...l],mapOff=()=>false,shopOff=()=>null,cfg=()=>({}),roomCap=()=>32,section=()=>true;',
+  'emote-moves': 'export const MOVES={},MOVE_DEFAULT={dur:1,key:0},DUR_EVO=6.6;',
+  'live.js': 'export const onLive=()=>{},priceOf=(k,b)=>b,fixedPrice=(k,b)=>b,currencyOf=(k,b)=>b,isHidden=()=>false,isOff=()=>false,skinOff=()=>false,cut=()=>false,tune=(k,b)=>b,rule=(k,b)=>b,mapsOn=l=>[...l],mapOff=()=>false,shopOff=()=>null,cfg=()=>({}),roomCap=()=>32,section=()=>true;',
 };
 const entrada = `
 import { ARMORY, ARMORY_CATS, ARMORY_SKINS, HDF_PACKS, STOCK_PRICES, WEAPONS } from './game/weapons/weapon-catalog.js';
@@ -50,6 +50,8 @@ const cat = { items, cats: C.ARMORY_CATS, cofre: { prob: Math.round(C.STOCK_CHAN
 cat.secciones = C.SECCIONES.map(s => ({ id: s.id, nombre: s.nombre, ...(s.fija ? { fija: true } : {}), hijas: s.hijas.map(h => ({ id: h.id, nombre: h.nombre })) })); cat.lugares = C.MAPAS; cat.zonas = Object.fromEntries(Object.entries(C.MAPAS).map(([k, n]) => [k, Math.round((C.GAME_MAPS.find(m => m.name === n)?.zoneR ?? 1) * 100)]));
 /* Evolutivas y cofre: no son artículos del inventario, se venden aparte. */
 cat.evolutivas = C.ARMORY.flatMap(w => C.EVO.disenosDe(w.id).map(d => ({ id: `v:${w.id}:${d}`, nombre: `${w.name} · ${C.EVO.DISENOS[d].nombre ?? C.EVO.DISENOS[d].name ?? d}`, precio: C.EVO.precioEvo(w.id, d) }))); cat.cofreEvo = C.EVO.COFRE.base;
+/* Lo demás que se paga en el juego y no es un artículo: [clave, nombre, precio de serie, moneda]. */
+cat.especiales = [['c:cofre5', '5 cofres de fragmentos', cat.cofreEvo * 5, 'Oro'], ['c:cofre10', '10 cofres de fragmentos', cat.cofreEvo * 10, 'Oro'], ['c:cofreplaca', 'Cofre de placas', 200, 'Oro'], ['c:cofreplaca5', '5 cofres de placas', 1000, 'Oro'], ['c:cofreplaca10', '10 cofres de placas', 2000, 'Oro'], ['c:pasepremium', 'Pase premium', Number(/export let PRICE=(\d+)/.exec(readFileSync(join(RAIZ, 'game/season/pass-engine.js'), 'utf8'))[1]), 'Diamantes'], ...[2, 3, 4, 5].map(n => ['c:evonivel' + n, `Subir una evolutiva al nivel ${n}`, C.EVO.DIAMANTES[n], 'Diamantes']), ...[2, 3, 4, 5].map(n => ['c:taller' + n, `Subir una pieza del Taller al nivel ${n}`, C.UP_COST[n - 1], 'Oro'])];
 cat.disenos = Object.fromEntries(Object.values(C.EVO.DISENOS).map(d => [d.id, { n: d.nombre, c: d.colores, disparo: d.disparo, muerte: d.muerte, emote: d.emote, arma: C.EVO.armaDe(d.id) }]));
 /* Emotes de muerte de las evolutivas (no se venden) y tintes del Vestuario. */
 const extra = Object.values(C.EVO.DISENOS).map((d, i) => ({ id: 'x:' + C.EVO.fxDeEvo(d.id), n: i + 1, tipo: 'evoemote', dis: d.id, nombre: 'Emote ' + d.emote[0], cat: 'Emote de evolutiva', desc: `${d.nombre}: ${d.emote[1]}`, rareza: 3, moneda: 'diam', precio: 0, noVenta: true }));
